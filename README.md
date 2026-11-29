@@ -2,7 +2,7 @@
 
 This is the project I'm building during my MERN stack internship at Zalvantic. The idea is a portal that runs a remote internship: cohorts, weekly tasks, reviews and certificates that anyone can verify.
 
-I'm building it one week at a time. So far there is a login system (week 1), roles and intern management (week 2), and cohorts with a CSV import (week 3).
+I'm building it one week at a time. So far there is a login system (week 1), roles and intern management (week 2), cohorts with a CSV import (week 3), and weekly tasks with submissions (week 4).
 
 ## Where the project is
 
@@ -11,7 +11,7 @@ I'm building it one week at a time. So far there is a login system (week 1), rol
 | 1    | Set up the project and log in   | 08/11/2026 | Done        |
 | 2    | Roles and the first real data   | 15/11/2026 | Done        |
 | 3    | Cohorts, domains and CSV import | 22/11/2026 | Done        |
-| 4    | Weekly tasks and submissions    | 29/11/2026 | Not started |
+| 4    | Weekly tasks and submissions    | 29/11/2026 | Done        |
 | 5    | Reviews and feedback            | 06/12/2026 | Not started |
 | 6    | Certificates and verification   | 13/12/2026 | Not started |
 | 7    | Automation, emails and security | 20/12/2026 | Not started |
@@ -34,10 +34,20 @@ I'm building it one week at a time. So far there is a login system (week 1), rol
 
 - **Cohorts and domains.** A cohort has a name, a start date and a list of domains. An admin can create and delete cohorts and add or remove domains.
 - **Interns belong to a cohort.** An intern's domain has to be one of the domains of their cohort. A domain that interns are using can't be removed, and a cohort that still has interns can't be deleted (both give 409).
-- **Pagination and filters.** The interns list now comes in pages of 10 and can be filtered by cohort, domain and status, on top of the search.
+- **Pagination and filters.** The interns list comes in pages of 10 and can be filtered by cohort, domain and status, on top of the search.
 - **CSV import.** An admin uploads a csv file with the columns `name, email, password, domain`. Every row is checked on its own. Good rows are saved, bad rows are listed with the row number and the reason. A 60-row file with 5 bad rows imports 55 and reports the 5.
-- **Client.** New pages for cohorts and the CSV import, filters and a page counter on the interns list, a top bar, and a proper stylesheet.
-- **86 tests** in total.
+- **Client.** New pages for cohorts and the CSV import, filters and a page counter on the interns list, a top bar, and a stylesheet.
+
+## What's in week 4
+
+- **Tasks.** An admin creates a task for a cohort, a domain and a week number (1 to 8). A task has a title, a brief, a release date and a due date. There can only be one task for each cohort, domain and week, and the domain has to be one of the cohort's domains.
+- **My tasks.** An intern sees the tasks of their own cohort and domain, but only the ones that have been released. A task that is released in the future is not in the list at all.
+- **Submitting.** An intern sends 1 to 5 links and an optional note. Sending again before the deadline replaces the first submission.
+- **The deadline rules.** A task that isn't released yet refuses submissions (403). After the due date there are 3 extra days where a submission is still taken and marked as late. After that it is refused (403).
+- **The task card test.** An intern can submit to the current task but not to a future one. Both cases are in the tests.
+- **Admin.** An admin can see who submitted to a task, with their links and notes, and can't delete a task that already has submissions (409).
+- **Client.** A Tasks page for admins and a My tasks page for interns, with a status for every task (open, late or closed).
+- **132 tests** in total.
 
 ## Tech used
 
@@ -48,19 +58,19 @@ Node.js, Express, MongoDB (Atlas) with Mongoose, TypeScript, Zod, JWT, bcrypt, h
 ```
 server/
   src/
-    models/        User, Intern, Cohort
-    controllers/   auth, intern, cohort and import logic
-    routes/        /api/auth, /api/interns and /api/cohorts
+    models/        User, Intern, Cohort, Task, Submission
+    controllers/   auth, intern, cohort, import, task and submission logic
+    routes/        /api/auth, /api/interns, /api/cohorts, /api/tasks and /api/my-tasks
     middleware/    requireAuth, requireRole
     services/      token helpers (sign and verify)
     app.ts         builds the express app
     server.ts      connects to MongoDB and starts the server
-  tests/           auth, intern, cohort and import tests
+  tests/           auth, intern, cohort, import, task and submission tests
 client/
   src/
     api/           calls to the server
-    pages/         login, dashboard, interns, import and cohorts pages
-    components/    Layout (top bar), ProtectedRoute, CohortCard
+    pages/         login, dashboard, interns, import, cohorts, tasks and my tasks pages
+    components/    Layout (top bar), ProtectedRoute, CohortCard, MyTaskCard
     routes.tsx
 docs/              diagrams, screenshots and a sample csv
 .env.example
@@ -129,7 +139,9 @@ You need Node 20 or newer and a MongoDB database. I used a free Atlas cluster.
 
 7. Make a cohort on the Cohorts page, for example "Batch 2026-27" with the domains "MERN / MEAN Stack" and "UI / UX Design".
 
-8. Add interns by importing a csv file on the Interns page (button "Import from CSV"). The file needs the columns `name,email,password,domain`, and every domain has to be one of the cohort's domains. There is a ready made example: run `node docs/make-sample-csv.js` and it writes `docs/sample-interns.csv`, a file with 60 rows where 5 are bad.
+8. Add interns by importing a csv file on the Interns page (button "Import from CSV"). The file needs the columns `name,email,password,domain`, and every domain has to be one of the cohort's domains. There is a ready made example: run `node docs/make-sample-csv.js` and it writes `docs/sample-interns.csv`, a file with 60 rows where 5 are bad. The interns it imports can log in with the password `password123`.
+
+9. Make tasks on the Tasks page. Then log out and log in as one of the imported interns (for example `intern2@example.com`) to see them on the My tasks page and to submit.
 
 ## How to run the tests
 
@@ -138,29 +150,37 @@ cd server
 npm test
 ```
 
-The tests use the second database from `MONGO_URI_TEST`. It has to be a different database from the real one, because the tests delete all users, interns and cohorts after each test. The whole run takes about 3 minutes, because the import tests hash many passwords.
+The tests use the second database from `MONGO_URI_TEST`. It has to be a different database from the real one, because the tests delete all users, interns, cohorts, tasks and submissions after each test. The whole run takes about 4 minutes, because many tests hash passwords. The tests for tasks count their dates from the current time, so they don't go out of date.
 
-![All 86 tests passing](docs/screenshots/week3-08-tests-passing.png)
+![All 132 tests passing](docs/screenshots/week4-08-tests-passing.png)
 
 ## API
 
-| Method | Route                 | Who can call it | What it does                                                                   |
-| ------ | --------------------- | --------------- | ------------------------------------------------------------------------------ |
-| GET    | `/api/health`         | anyone          | checks that the server is running                                              |
-| POST   | `/api/auth/register`  | anyone          | creates a user (always an intern)                                              |
-| POST   | `/api/auth/login`     | anyone          | returns an access token and the user                                           |
-| GET    | `/api/auth/me`        | logged in       | returns the logged in user and their role                                      |
-| POST   | `/api/cohorts`        | admin           | creates a cohort (name, startDate, domains)                                    |
-| GET    | `/api/cohorts`        | admin           | lists the cohorts                                                              |
-| GET    | `/api/cohorts/:id`    | admin           | returns one cohort                                                             |
-| PATCH  | `/api/cohorts/:id`    | admin           | updates the name, start date or domains                                        |
-| DELETE | `/api/cohorts/:id`    | admin           | deletes a cohort that has no interns                                           |
-| POST   | `/api/interns`        | admin           | creates an intern from a user id, a cohort id and a domain                     |
-| GET    | `/api/interns`        | admin           | lists interns, with `search`, `cohort`, `domain`, `status`, `page` and `limit` |
-| GET    | `/api/interns/:id`    | admin           | returns one intern                                                             |
-| PATCH  | `/api/interns/:id`    | admin           | updates the domain or the status                                               |
-| DELETE | `/api/interns/:id`    | admin           | deletes an intern                                                              |
-| POST   | `/api/interns/import` | admin           | imports interns from a csv file (form fields `cohortId` and `file`)            |
+| Method | Route                              | Who can call it | What it does                                                                      |
+| ------ | ---------------------------------- | --------------- | --------------------------------------------------------------------------------- |
+| GET    | `/api/health`                      | anyone          | checks that the server is running                                                 |
+| POST   | `/api/auth/register`               | anyone          | creates a user (always an intern)                                                 |
+| POST   | `/api/auth/login`                  | anyone          | returns an access token and the user                                              |
+| GET    | `/api/auth/me`                     | logged in       | returns the logged in user and their role                                         |
+| POST   | `/api/cohorts`                     | admin           | creates a cohort (name, startDate, domains)                                       |
+| GET    | `/api/cohorts`                     | admin           | lists the cohorts                                                                 |
+| GET    | `/api/cohorts/:id`                 | admin           | returns one cohort                                                                |
+| PATCH  | `/api/cohorts/:id`                 | admin           | updates the name, start date or domains                                           |
+| DELETE | `/api/cohorts/:id`                 | admin           | deletes a cohort that has no interns                                              |
+| POST   | `/api/interns`                     | admin           | creates an intern from a user id, a cohort id and a domain                        |
+| GET    | `/api/interns`                     | admin           | lists interns, with `search`, `cohort`, `domain`, `status`, `page` and `limit`    |
+| GET    | `/api/interns/:id`                 | admin           | returns one intern                                                                |
+| PATCH  | `/api/interns/:id`                 | admin           | updates the domain or the status                                                  |
+| DELETE | `/api/interns/:id`                 | admin           | deletes an intern                                                                 |
+| POST   | `/api/interns/import`              | admin           | imports interns from a csv file (form fields `cohortId` and `file`)               |
+| POST   | `/api/tasks`                       | admin           | creates a task (cohortId, domain, weekNumber, title, brief, releaseAt, dueAt)     |
+| GET    | `/api/tasks`                       | admin           | lists the tasks, with `cohort` and `domain` filters                               |
+| GET    | `/api/tasks/:id`                   | admin           | returns one task                                                                  |
+| PATCH  | `/api/tasks/:id`                   | admin           | updates the title, brief or the dates                                             |
+| DELETE | `/api/tasks/:id`                   | admin           | deletes a task that has no submissions                                            |
+| GET    | `/api/tasks/:id/submissions`       | admin           | lists the submissions of a task, with the name and email of the intern            |
+| GET    | `/api/my-tasks`                    | an intern       | lists the released tasks of my cohort and domain, with a status and my submission |
+| POST   | `/api/my-tasks/:taskId/submission` | an intern       | sends or replaces my links and note for a task                                    |
 
 Protected routes expect the header `Authorization: Bearer <token>`. No token gives 401, and the wrong role gives 403.
 
@@ -206,9 +226,17 @@ An intern only stores the id of its user and the id of its cohort, plus a domain
 
 The domain lives inside the cohort as a list. That makes the three rules easy to check: the domain of an intern has to be in the list, a domain can't be taken out of the list while an intern uses it, and a cohort can't be deleted while it has interns.
 
-For the list, the page and the limit are turned into `skip` and `limit` for the database. The server also counts all the matches, so the client can show "Page 2 of 6". Changing a filter on the client always goes back to page 1.
+The import goes through the file row by row. A broken file or missing columns is a 400 for the whole request, but a bad row only ends up in the `errors` list with its row number (row 1 is the header, so the first person is row 2).
 
-The import goes through the file row by row. A broken file or missing columns is a 400 for the whole request, but a bad row only ends up in the `errors` list with its row number (row 1 is the header, so the first person is row 2). One database query finds all the emails that are already registered, so the server doesn't ask once per row.
+### Tasks and submissions (week 4)
+
+![Tasks and submissions](docs/images/7-tasks-and-submissions.png)
+
+A task belongs to a cohort and a domain, and a submission belongs to a task and to an intern. An intern only gets the tasks that match their own cohort and domain, and only the ones that have been released. This is done with a database query on `releaseAt`, so a task in the future is never sent to the intern at all.
+
+Every task goes through three phases. Until `releaseAt` it can't be used. Between `releaseAt` and `dueAt` it is `open`. After `dueAt` it is `late` for 3 more days, and then it is `closed`. The status is worked out on the server every time, with the time of the request, so the client can't change it. The 3 extra days are a constant in `submissionController.ts`, so it is easy to change.
+
+When an intern submits, the server runs six checks in this order: the user has to be an intern, the links and the note have to be valid, the task has to belong to the intern's cohort and domain (a task of someone else gives the same 404 as a task that doesn't exist), the task has to be released, and the deadline plus the extra days must not have passed. Then the submission is saved, or replaces the first one if there already is one. The links must start with `http://` or `https://`, so an address like `javascript:...` can never end up as a link on the admin page.
 
 ## Trying it by hand
 
@@ -294,16 +322,58 @@ The import goes through the file row by row. A broken file or missing columns is
 
 ![Intern blocked](docs/screenshots/week3-07-intern-blocked.png)
 
+### Week 4: tasks and submissions
+
+**1. The admin's Tasks page: a form to create a task and the list of tasks**
+
+![Tasks page](docs/screenshots/week4-01-tasks-page.png)
+
+**2. The admin's list of tasks from the API (Thunder Client)**
+
+![Task list](docs/screenshots/week4-09-admin-task-list.png)
+
+**3. What an intern sees on My tasks. Weeks 1 and 2 are closed, week 4 is open and already has a submission. Week 6 is not released yet, so it is not in the list at all**
+
+![My tasks](docs/screenshots/week4-02-my-tasks.png)
+
+**4. Submitting to the current task works (201)**
+
+![Submit](docs/screenshots/week4-03-submit-201.png)
+
+**5. Sending again replaces the first submission (200)**
+
+![Send again](docs/screenshots/week4-04-send-again-200.png)
+
+**6. A task after its deadline refuses the submission (403)**
+
+![Deadline](docs/screenshots/week4-05-deadline-403.png)
+
+**7. A link that doesn't start with http or https is refused (400)**
+
+![Link check](docs/screenshots/week4-06-link-check-400.png)
+
+**8. A user who is not an intern, like the admin, gets 403 on the intern routes**
+
+![Not an intern](docs/screenshots/week4-07-not-an-intern-403.png)
+
+**9. The other half of the task card test: a task that is not released yet refuses the submission (403)**
+
+![Future task](docs/screenshots/week4-10-future-task-403.png)
+
 ## Things I know are not perfect yet
 
 - The token is stored in `localStorage`. Scripts injected into the page could read it, so httpOnly cookies would be safer.
 - There are only access tokens that expire after 15 minutes. Refresh tokens are planned for a later week.
 - There is no register page on the client yet, and a single intern can only be added through the API or the csv import, not from a form.
 - The first admin has to be made by hand in Atlas.
-- The reviewer role exists, but it has no routes yet. Reviewers get the same 403 as interns for now.
+- The reviewer role exists, but it has no routes or screens yet. Reviewers get the same 403 as interns for now. Reviews come in week 5.
 - The import is slow. 55 rows took about 13 seconds, because every password is hashed and saved one after the other. That is why the file is limited to 200 rows and 1 MB. Saving the rows in batches would be faster.
 - The csv has the password of every intern in plain text. That is fine for the synthetic data I use here, but a real portal would send an invitation email instead. I'm planning that for week 7.
-- Cohorts and interns can't be edited in the client yet, only created, deleted, and for cohorts the domains changed.
+- Cohorts, interns and tasks can't be edited in the client yet. They can be created and deleted there, and for cohorts the domains can be changed. The API can update all of them.
+- A task is released by its date only. Nothing happens automatically, and nobody gets an email. The automatic release with node-cron is planned for week 7.
+- A submission is only a list of links and a note. There is no file upload.
+- The 3 extra days for late submissions are a constant in the code and not a setting.
+- The dates are saved in UTC and shown in the time zone of the browser.
 - The client has no tests yet.
 
 ## Learning log
@@ -334,6 +404,14 @@ The import goes through the file row by row. A broken file or missing columns is
 - Uploading a file: in Thunder Client the file goes in the Form tab, in the Files part, with the field name `file`, and the cohort id is a normal form field.
 - Speed: the import of 55 rows took 13 seconds, because the passwords are hashed one by one. I added a "Importing..." message on the page and a limit of 200 rows, and I wrote the speed down as something to improve.
 
+**Week 4**
+
+- Validation: my first `POST /api/tasks` only had the cohort id in the body, and the server answered 400 with a list of everything that was missing. Reading that list was an easy way to see which fields a task needs.
+- Copy and paste: I made the week 6 task by copying the week 4 body, so its title had a typo and it still had the week 4 brief. I fixed it with a PATCH, which also tested the update route. I also gave weeks 1 and 2 the same dates, so both were closed.
+- Time zones: I sent the dates as midnight UTC, and the pages show 5:00 AM, because my laptop is 5 hours ahead of UTC. The server saves UTC and the browser shows its own time.
+- Testing the late rule: a task is only "late" for 3 days after its due date, so a task I make by hand stops being late after a few days. In the tests I count the dates from the current time (for example "due 1 day ago"), so they always work.
+- The task card test: the server decides what an intern can see. The list of tasks doesn't even contain a future task, and a direct submission to it gives 403. The page doesn't hide anything on its own.
+
 ## Resources I used
 
 - Git and GitHub: the Git and GitHub course by Shradha Khapra on the Apna College YouTube channel.
@@ -342,9 +420,10 @@ The import goes through the file row by row. A broken file or missing columns is
 
 ## Pull requests
 
-- Week 1: [Week 1: Set up the project and log in][(https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/1)]
+- Week 1: [Week 1: Set up the project and log in][(https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/3)]
 - Week 2: [Week 2: Add roles and the first real data][(https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/2)]
 - Week 3: [Week 3: Organise people into cohorts and domains][(https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/3)]
+- Week 4: [Week 4: Weekly tasks and submissions][(https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/3)]
 
 ---
 
