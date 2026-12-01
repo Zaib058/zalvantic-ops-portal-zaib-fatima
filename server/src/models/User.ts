@@ -14,7 +14,7 @@ const userSchema = new Schema(
     },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ROLES, default: "intern" },
-    domain: { type: String, required: true },
+    domain: { type: String, trim: true },
   },
   { timestamps: true },
 );
