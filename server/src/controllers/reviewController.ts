@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { isValidObjectId } from "mongoose";
 import { z } from "zod";
 import Review from "../models/Review";
 import { Submission } from "../models/Submission";
@@ -207,4 +208,40 @@ export async function getMyTimeline(req: Request, res: Response) {
   });
 
   res.json({ items });
+}
+
+// PATCH /api/reviews/reviewers/:userId  (admin only) -> make a user a reviewer of one domain
+const reviewerBody = z.object({
+  domain: z.string().trim().min(2, "domain is too short"),
+});
+
+export async function setReviewer(req: Request, res: Response) {
+  const result = reviewerBody.safeParse(req.body);
+  if (!result.success) {
+    const errors = result.error.issues.map((i) => ({
+      field: i.path.join("."),
+      message: i.message,
+    }));
+    return res.status(400).json({ message: "validation failed", errors });
+  }
+
+  const userId = String(req.params.userId);
+  if (!isValidObjectId(userId)) {
+    return res.status(404).json({ message: "user not found" });
+  }
+
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { role: "reviewer", domain: result.data.domain },
+    { new: true },
+  );
+  if (!user) return res.status(404).json({ message: "user not found" });
+
+  res.json({
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    domain: user.domain,
+  });
 }
