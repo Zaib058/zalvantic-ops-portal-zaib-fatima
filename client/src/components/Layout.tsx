@@ -36,6 +36,9 @@ export default function Layout() {
           </>
         )}
         {user?.role === "intern" && <NavLink to="/my-tasks">My tasks</NavLink>}
+        {(user?.role === "reviewer" || user?.role === "admin") && (
+          <NavLink to="/review">Reviews</NavLink>
+        )}
         <button className="link" onClick={handleLogout}>
           Log out
         </button>
