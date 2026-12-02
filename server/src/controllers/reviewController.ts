@@ -7,8 +7,11 @@ import { Intern } from "../models/Intern";
 import { User } from "../models/User";
 
 type AuthUser = { id: string; role: "admin" | "reviewer" | "intern" };
-const getAuth = (req: Request) => (req as any).user as AuthUser;
-
+// requireAuth puts the id in res.locals, requireRole puts the role
+const getAuth = (res: Response): AuthUser => ({
+  id: res.locals.userId,
+  role: res.locals.role,
+});
 const score = z.number().int().min(0).max(5);
 const reviewBody = z.object({
   scores: z.object({
@@ -40,7 +43,7 @@ const inScope = (scope: Record<string, unknown>, task: any) =>
 
 // GET /api/reviews/queue  -> pending submissions (no review yet), oldest first
 export async function getQueue(req: Request, res: Response) {
-  const scope = await domainScope(getAuth(req));
+  const scope = await domainScope(getAuth(res));
   if (!scope)
     return res
       .status(403)
@@ -67,7 +70,7 @@ export async function getQueue(req: Request, res: Response) {
 
 // GET /api/reviews/submissions/:id  -> one submission (+ its review if any)
 export async function getSubmission(req: Request, res: Response) {
-  const scope = await domainScope(getAuth(req));
+  const scope = await domainScope(getAuth(res));
   if (!scope)
     return res
       .status(403)
@@ -94,7 +97,7 @@ export async function getSubmission(req: Request, res: Response) {
 
 // POST /api/reviews/submissions/:id  -> create the review
 export async function createReview(req: Request, res: Response) {
-  const auth = getAuth(req);
+  const auth = getAuth(res);
   const parsed = reviewBody.safeParse(req.body);
   if (!parsed.success) {
     return res
@@ -136,7 +139,7 @@ export async function createReview(req: Request, res: Response) {
 
 // GET /api/reviews/timeline  -> the logged-in intern's own tasks + feedback
 export async function getMyTimeline(req: Request, res: Response) {
-  const auth = getAuth(req);
+  const auth = getAuth(res);
   const intern: any = await Intern.findOne({ user: auth.id }).lean();
   if (!intern)
     return res.status(404).json({ message: "No intern profile for this user" });
