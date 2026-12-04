@@ -35,7 +35,12 @@ export default function Layout() {
             <NavLink to="/tasks">Tasks</NavLink>
           </>
         )}
-        {user?.role === "intern" && <NavLink to="/my-tasks">My tasks</NavLink>}
+        {user?.role === "intern" && (
+          <>
+            <NavLink to="/my-tasks">My tasks</NavLink>
+            <NavLink to="/timeline">Timeline</NavLink>
+          </>
+        )}{" "}
         {(user?.role === "reviewer" || user?.role === "admin") && (
           <NavLink to="/review">Reviews</NavLink>
         )}
