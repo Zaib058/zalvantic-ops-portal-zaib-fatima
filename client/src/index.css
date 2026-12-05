@@ -293,3 +293,24 @@ textarea:focus {
     grid-template-columns: 1fr;
   }
 }
+/* review form: radio buttons next to their numbers */
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0 0 16px;
+  padding: 8px 14px 12px;
+}
+
+fieldset label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 18px 0 0;
+  color: var(--text);
+}
+
+fieldset input[type="radio"] {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+}

@@ -116,7 +116,10 @@ export default function ReviewPage() {
                     name={key}
                     value={n}
                     checked={scores[key] === n}
-                    onChange={() => setScores({ ...scores, [key]: n })}
+                    onChange={() => {
+                      setScores({ ...scores, [key]: n });
+                      setError("");
+                    }}
                   />{" "}
                   {n}{" "}
                 </label>
@@ -139,7 +142,10 @@ export default function ReviewPage() {
             id="feedback"
             rows={6}
             value={feedback}
-            onChange={(e) => setFeedback(e.target.value)}
+            onChange={(e) => {
+              setFeedback(e.target.value);
+              setError("");
+            }}
             aria-describedby="feedback-help"
           />
           <p id="feedback-help" className="muted">
