@@ -2,7 +2,7 @@
 
 This is the project I'm building during my MERN stack internship at Zalvantic. The idea is a portal that runs a remote internship: cohorts, weekly tasks, reviews and certificates that anyone can verify.
 
-I'm building it one week at a time. So far there is a login system (week 1), roles and intern management (week 2), cohorts with a CSV import (week 3), and weekly tasks with submissions (week 4).
+I'm building it one week at a time. So far there is a login system (week 1), roles and intern management (week 2), cohorts with a CSV import (week 3), weekly tasks with submissions (week 4), and reviews with feedback (week 5).
 
 ## Where the project is
 
@@ -12,7 +12,7 @@ I'm building it one week at a time. So far there is a login system (week 1), rol
 | 2    | Roles and the first real data   | 15/11/2026 | Done        |
 | 3    | Cohorts, domains and CSV import | 22/11/2026 | Done        |
 | 4    | Weekly tasks and submissions    | 29/11/2026 | Done        |
-| 5    | Reviews and feedback            | 06/12/2026 | Not started |
+| 5    | Reviews and feedback            | 07/12/2026 | Done        |
 | 6    | Certificates and verification   | 13/12/2026 | Not started |
 | 7    | Automation, emails and security | 20/12/2026 | Not started |
 | 8    | Tests, Docker and deployment    | 27/12/2026 | Not started |
@@ -49,6 +49,16 @@ I'm building it one week at a time. So far there is a login system (week 1), rol
 - **Client.** A Tasks page for admins and a My tasks page for interns, with a status for every task (open, late or closed).
 - **132 tests** in total.
 
+## What's in week 5
+
+- **Reviews.** A reviewer opens a submission and gives a score from 0 to 5 for four things (correctness, code quality, completeness and communication), picks a decision (`approved` or `changes_requested`) and writes feedback of at least 10 characters. There is only one review for each submission, so a second one gives 409.
+- **The reviewer's queue.** The queue lists the submissions that have no review yet, oldest first. A reviewer only sees the submissions of their own domain, and an admin sees all of them.
+- **Reviewer domains.** A user now has an optional `domain`. Only reviewers use it. An admin makes someone a reviewer, and sets their domain, with `PATCH /api/reviews/reviewers/:userId`.
+- **The intern's timeline.** An intern sees one card for each released task of their own cohort and domain, with a status (not submitted, overdue, submitted, approved or changes requested) and, when there is a review, the scores, the feedback and the name of the reviewer. The reviewer's email is never sent.
+- **The task card test.** A reviewer reviews a submission and the intern sees the feedback. This is in the tests, and I also checked it by hand in the browser.
+- **Client.** A Reviews page and a review form for reviewers and admins, and a Timeline page for interns. Both links only show for the right role.
+- **139 tests** in total (7 new ones for reviews).
+
 ## Tech used
 
 Node.js, Express, MongoDB (Atlas) with Mongoose, TypeScript, Zod, JWT, bcrypt, helmet, cors, multer, csv-parse, React with Vite, React Router, Jest and Supertest.
@@ -58,19 +68,18 @@ Node.js, Express, MongoDB (Atlas) with Mongoose, TypeScript, Zod, JWT, bcrypt, h
 ```
 server/
   src/
-    models/        User, Intern, Cohort, Task, Submission
-    controllers/   auth, intern, cohort, import, task and submission logic
-    routes/        /api/auth, /api/interns, /api/cohorts, /api/tasks and /api/my-tasks
+      models/        User, Intern, Cohort, Task, Submission, Review
+    controllers/   auth, intern, cohort, import, task, submission and review logic
+    routes/        /api/auth, /api/interns, /api/cohorts, /api/tasks, /api/my-tasks and /api/reviews
     middleware/    requireAuth, requireRole
     services/      token helpers (sign and verify)
     app.ts         builds the express app
     server.ts      connects to MongoDB and starts the server
-  tests/           auth, intern, cohort, import, task and submission tests
-client/
+  tests/           auth, intern, cohort, import, task, submission and review tests
+  client/
   src/
     api/           calls to the server
-    pages/         login, dashboard, interns, import, cohorts, tasks and my tasks pages
-    components/    Layout (top bar), ProtectedRoute, CohortCard, MyTaskCard
+    pages/         login, dashboard, interns, import, cohorts, tasks, my tasks, review queue, review and timeline pages    components/    Layout (top bar), ProtectedRoute, CohortCard, MyTaskCard
     routes.tsx
 docs/              diagrams, screenshots and a sample csv
 .env.example
@@ -143,6 +152,8 @@ You need Node 20 or newer and a MongoDB database. I used a free Atlas cluster.
 
 9. Make tasks on the Tasks page. Then log out and log in as one of the imported interns (for example `intern2@example.com`) to see them on the My tasks page and to submit.
 
+10. To try the reviews, make a reviewer. Register a user (for example `reviewer@example.com`), then log in as the admin and send a `PATCH` to `http://localhost:5000/api/reviews/reviewers/<the user id>` with the body `{ "domain": "MERN / MEAN Stack" }`. The domain has to be the same as the domain of the task. Log in as that reviewer, open **Reviews** and review a submission. Then log in as the intern who sent it and open **Timeline** to see the feedback.
+
 ## How to run the tests
 
 ```bash
@@ -152,7 +163,7 @@ npm test
 
 The tests use the second database from `MONGO_URI_TEST`. It has to be a different database from the real one, because the tests delete all users, interns, cohorts, tasks and submissions after each test. The whole run takes about 4 minutes, because many tests hash passwords. The tests for tasks count their dates from the current time, so they don't go out of date.
 
-![All 132 tests passing](docs/screenshots/week4-08-tests-passing.png)
+![All 139 tests passing](docs/screenshots/week5-09-tests-passing.png)
 
 ## API
 
@@ -181,6 +192,11 @@ The tests use the second database from `MONGO_URI_TEST`. It has to be a differen
 | GET    | `/api/tasks/:id/submissions`       | admin           | lists the submissions of a task, with the name and email of the intern            |
 | GET    | `/api/my-tasks`                    | an intern       | lists the released tasks of my cohort and domain, with a status and my submission |
 | POST   | `/api/my-tasks/:taskId/submission` | an intern       | sends or replaces my links and note for a task                                    |
+| GET    | `/api/reviews/queue`               | reviewer, admin | lists the submissions without a review, for my domain (admin: all)                |
+| GET    | `/api/reviews/submissions/:id`     | reviewer, admin | returns one submission with its task, intern and review                           |
+| POST   | `/api/reviews/submissions/:id`     | reviewer, admin | saves a review (scores, decision, feedback), 409 if it already has one            |
+| GET    | `/api/reviews/timeline`            | an intern       | lists my released tasks, with my submission, my review and a status               |
+| PATCH  | `/api/reviews/reviewers/:userId`   | admin           | makes a user a reviewer of one domain                                             |
 
 Protected routes expect the header `Authorization: Bearer <token>`. No token gives 401, and the wrong role gives 403.
 
@@ -237,6 +253,18 @@ A task belongs to a cohort and a domain, and a submission belongs to a task and 
 Every task goes through three phases. Until `releaseAt` it can't be used. Between `releaseAt` and `dueAt` it is `open`. After `dueAt` it is `late` for 3 more days, and then it is `closed`. The status is worked out on the server every time, with the time of the request, so the client can't change it. The 3 extra days are a constant in `submissionController.ts`, so it is easy to change.
 
 When an intern submits, the server runs six checks in this order: the user has to be an intern, the links and the note have to be valid, the task has to belong to the intern's cohort and domain (a task of someone else gives the same 404 as a task that doesn't exist), the task has to be released, and the deadline plus the extra days must not have passed. Then the submission is saved, or replaces the first one if there already is one. The links must start with `http://` or `https://`, so an address like `javascript:...` can never end up as a link on the admin page.
+
+### Reviews and the timeline (week 5)
+
+![Reviews and timeline](docs/images/8-reviews-and-timeline.png)
+
+A review belongs to one submission, and the submission field is `unique`, so the database itself stops a second review. The review stores the id of the reviewer, the four scores, the decision and the feedback. The names are filled in with `populate` when the data is sent back.
+
+A reviewer is a user with the role `reviewer` and a `domain`. The queue is made by first finding the tasks of that domain, then the submissions of those tasks that don't have a review yet. This is checked on the server for every request, so a reviewer from another domain gets 403 even if they type the address of a submission by hand. An admin has no domain, and sees everything.
+
+When a review is saved, the server runs seven checks in this order: the role, the body (Zod), that the reviewer has a domain, that the submission exists, that its task is in the reviewer's domain, that it has no review yet, and then it saves. The role and the user id are read from `res.locals`, which `requireAuth` and `requireRole` fill in, like in the other routes.
+
+The timeline starts from the released tasks of the intern's own cohort and domain, then adds the intern's own submissions and the reviews of those submissions. The status is worked out on the server: `approved` or `changes_requested` if there is a review, `submitted` if there is only a submission, `overdue` if the due date has passed with nothing sent, and `not_submitted` otherwise.
 
 ## Trying it by hand
 
@@ -360,14 +388,52 @@ When an intern submits, the server runs six checks in this order: the user has t
 
 ![Future task](docs/screenshots/week4-10-future-task-403.png)
 
+### Week 5: reviews and feedback
+
+**1. The reviewer's queue: submissions that are waiting for a review**
+
+![Review queue](docs/screenshots/week5-01-review-queue.png)
+
+**2. The review form refuses a review with a missing score**
+
+![Validation](docs/screenshots/week5-02-validation-message.png)
+
+**3. The review form with the four rubric scores, a decision and feedback**
+
+![Review form](docs/screenshots/week5-03-review-form.png)
+
+**4. What the intern sees before the review: "Waiting for review"**
+
+![Timeline waiting](docs/screenshots/week5-04-timeline-waiting.png)
+
+**5. The task card test: the intern sees the scores and the feedback of the reviewer**
+
+![Timeline feedback](docs/screenshots/week5-05-timeline-feedback.png)
+
+**6. An admin makes a user a reviewer of one domain (Thunder Client)**
+
+![Set reviewer](docs/screenshots/week5-06-set-reviewer.png)
+
+**7. A second review for the same submission is refused (409)**
+
+![Second review](docs/screenshots/week5-07-review-409.png)
+
+**8. An intern can't open the reviewer's queue (403)**
+
+![Intern blocked](docs/screenshots/week5-08-intern-403.png)
+
 ## Things I know are not perfect yet
 
 - The token is stored in `localStorage`. Scripts injected into the page could read it, so httpOnly cookies would be safer.
 - There are only access tokens that expire after 15 minutes. Refresh tokens are planned for a later week.
 - There is no register page on the client yet, and a single intern can only be added through the API or the csv import, not from a form.
 - The first admin has to be made by hand in Atlas.
-- The reviewer role exists, but it has no routes or screens yet. Reviewers get the same 403 as interns for now. Reviews come in week 5.
-- The import is slow. 55 rows took about 13 seconds, because every password is hashed and saved one after the other. That is why the file is limited to 200 rows and 1 MB. Saving the rows in batches would be faster.
+- A review can't be edited or deleted after it is saved. If a reviewer makes a mistake, it has to be fixed in the database.
+- The scores are a fixed rubric of four items from 0 to 5. The rubric can't be changed from the portal.
+- A reviewer's domain can only be set through the API (`PATCH /api/reviews/reviewers/:userId`). There is no page for it yet.
+- The reviewer's queue is not paginated, so it will get long if there are many submissions.
+- Nobody gets an email when a review is saved. Emails are planned for week 7.
+- A review with the decision `changes_requested` can't be answered with a new submission and a second review yet, because there is only one review for each submission.- The import is slow. 55 rows took about 13 seconds, because every password is hashed and saved one after the other. That is why the file is limited to 200 rows and 1 MB. Saving the rows in batches would be faster.
 - The csv has the password of every intern in plain text. That is fine for the synthetic data I use here, but a real portal would send an invitation email instead. I'm planning that for week 7.
 - Cohorts, interns and tasks can't be edited in the client yet. They can be created and deleted there, and for cohorts the domains can be changed. The API can update all of them.
 - A task is released by its date only. Nothing happens automatically, and nobody gets an email. The automatic release with node-cron is planned for week 7.
@@ -412,6 +478,16 @@ When an intern submits, the server runs six checks in this order: the user has t
 - Testing the late rule: a task is only "late" for 3 days after its due date, so a task I make by hand stops being late after a few days. In the tests I count the dates from the current time (for example "due 1 day ago"), so they always work.
 - The task card test: the server decides what an intern can see. The list of tasks doesn't even contain a future task, and a direct submission to it gives 403. The page doesn't hide anything on its own.
 
+  **Week 5**
+
+- Tests: after I added the review code, 118 of my 137 tests failed, including the old login tests. I first thought my new test file was wiping the shared test database. I took it out of the run and the old tests still failed. The real cause was in `User.ts`: `domain` was `required: true`. Register doesn't send a domain, so every save failed and the server answered 500. Making `domain` optional fixed it, and the old suites went green again. I found it by stashing my changes and running only `auth.test.ts`.
+- Auth: my first review routes read the user from `req.user`, but this project puts the user id and role in `res.locals`. That would have given 403 on every route. I changed the controller to read `res.locals` and used the existing `requireRole` middleware.
+- Test helpers: my first review tests made users in their own way. The second version uses the helpers from the earlier weeks (`createUserAndLogin`, `createCohort`, `createInternUser`, `createTask`), so the test data is the same everywhere.
+- Thunder Client: I made the demo intern profile with the id of the reviewer user instead of the intern user, so the reviewer had an intern profile. I made a new one with the right user id. Copying ids from the right response matters: there are users, interns, cohorts, tasks and submissions, and every one has its own id.
+- Permissions: a reviewer can only review the submissions of their own domain. I tested this with a second reviewer from another domain, and it gives 403 on the review and an empty queue.
+- Timeline: the same intern route shows the whole story of a task (not submitted, overdue, submitted, approved), so I work out the status on the server and not in the page.
+- Still unclear: what should happen when a reviewer asks for changes and the intern sends the work again? Right now there is only one review for each submission. I will think about this before week 6, because the certificate needs all 8 tasks to be approved.
+
 ## Resources I used
 
 - Git and GitHub: the Git and GitHub course by Shradha Khapra on the Apna College YouTube channel.
@@ -420,10 +496,11 @@ When an intern submits, the server runs six checks in this order: the user has t
 
 ## Pull requests
 
-- Week 1: [Week 1: Set up the project and log in][(https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/3)]
-- Week 2: [Week 2: Add roles and the first real data][(https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/2)]
-- Week 3: [Week 3: Organise people into cohorts and domains][(https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/3)]
-- Week 4: [Week 4: Weekly tasks and submissions][(https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/3)]
+- Week 1: [Week 1: Set up the project and log in](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/1)
+- Week 2: [Week 2: Add roles and the first real data](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/2)
+- Week 3: [Week 3: Organise people into cohorts and domains](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/3)
+- Week 4: [Week 4: Weekly tasks and submissions](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/4)
+- Week 5: [Week 5: Close the loop with reviews](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/5)
 
 ---
 
