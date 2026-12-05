@@ -8,6 +8,9 @@ import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import TasksPage from "./pages/TasksPage";
 import MyTasksPage from "./pages/MyTasksPage";
+import ReviewQueuePage from "./pages/ReviewQueuePage";
+import ReviewPage from "./pages/ReviewPage";
+import TimelinePage from "./pages/TimelinePage";
 
 export default function AppRoutes() {
   return (
@@ -26,6 +29,9 @@ export default function AppRoutes() {
         <Route path="/cohorts" element={<CohortsPage />} />
         <Route path="/tasks" element={<TasksPage />} />
         <Route path="/my-tasks" element={<MyTasksPage />} />
+        <Route path="/review" element={<ReviewQueuePage />} />
+        <Route path="/review/:id" element={<ReviewPage />} />
+        <Route path="/timeline" element={<TimelinePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
