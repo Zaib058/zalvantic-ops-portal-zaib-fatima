@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getQueue, type QueueItem } from "../api/reviews";
+import Skeleton from "../components/Skeleton";
 
 export default function ReviewQueuePage() {
   const [items, setItems] = useState<QueueItem[]>([]);
@@ -17,13 +18,11 @@ export default function ReviewQueuePage() {
   return (
     <div>
       <h1>Pending reviews</h1>
-
       {error && <p className="error">{error}</p>}
-      {loading && <p className="muted">Loading...</p>}
+      {loading && <Skeleton lines={3} />}
       {!loading && !error && items.length === 0 && (
         <p>Nothing is waiting for a review.</p>
       )}
-
       {items.length > 0 && (
         <table>
           <thead>

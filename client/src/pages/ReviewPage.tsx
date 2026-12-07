@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { motion } from "motion/react";
+import ScoreSelector from "../components/ScoreSelector";
+import Skeleton from "../components/Skeleton";
 import {
   RUBRIC,
   getSubmission,
@@ -25,6 +28,14 @@ export default function ReviewPage() {
       .then(setData)
       .catch((err) => setError(err.message));
   }, [id]);
+
+  const scored = RUBRIC.filter((r) => scores[r.key] !== undefined).length;
+  const total = RUBRIC.reduce((sum, r) => sum + (scores[r.key] ?? 0), 0);
+
+  function setScore(key: RubricKey, n: number) {
+    setScores({ ...scores, [key]: n });
+    setError("");
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -58,11 +69,7 @@ export default function ReviewPage() {
   }
 
   if (!data) {
-    return error ? (
-      <p className="error">{error}</p>
-    ) : (
-      <p className="muted">Loading...</p>
-    );
+    return error ? <p className="error">{error}</p> : <Skeleton lines={4} />;
   }
 
   const { submission, review } = data;
@@ -104,28 +111,25 @@ export default function ReviewPage() {
         </p>
       ) : (
         <form className="card" onSubmit={handleSubmit} noValidate>
-          <h2>Your review</h2>
+          <div className="row between">
+            <h2>Your review</h2>
+            <span className="chip">
+              {scored === RUBRIC.length
+                ? "Total " + total + " / " + RUBRIC.length * 5
+                : scored + " of " + RUBRIC.length + " scored"}
+            </span>
+          </div>
 
-          {RUBRIC.map(({ key, label }) => (
-            <fieldset key={key}>
-              <legend>{label} (0 to 5)</legend>
-              {[0, 1, 2, 3, 4, 5].map((n) => (
-                <label key={n}>
-                  <input
-                    type="radio"
-                    name={key}
-                    value={n}
-                    checked={scores[key] === n}
-                    onChange={() => {
-                      setScores({ ...scores, [key]: n });
-                      setError("");
-                    }}
-                  />{" "}
-                  {n}{" "}
-                </label>
-              ))}
-            </fieldset>
-          ))}
+          <div style={{ marginTop: 16 }}>
+            {RUBRIC.map(({ key, label }) => (
+              <ScoreSelector
+                key={key}
+                label={label}
+                value={scores[key]}
+                onChange={(n) => setScore(key, n)}
+              />
+            ))}
+          </div>
 
           <label htmlFor="decision">Decision</label>
           <select
@@ -137,7 +141,9 @@ export default function ReviewPage() {
             <option value="changes_requested">Changes requested</option>
           </select>
 
-          <label htmlFor="feedback">Written feedback</label>
+          <label htmlFor="feedback" style={{ marginTop: 14 }}>
+            Written feedback
+          </label>
           <textarea
             id="feedback"
             rows={6}
@@ -153,9 +159,16 @@ export default function ReviewPage() {
           </p>
 
           {error && (
-            <p className="error" role="alert">
+            <motion.p
+              key={error}
+              className="error"
+              role="alert"
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ type: "spring", stiffness: 500, damping: 25 }}
+            >
               {error}
-            </p>
+            </motion.p>
           )}
           <button className="button" type="submit" disabled={saving}>
             {saving ? "Saving..." : "Submit review"}
