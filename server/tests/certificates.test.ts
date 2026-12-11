@@ -19,6 +19,10 @@ import {
   createInternUser,
   createTask,
 } from "./helpers";
+import {
+  buildCertificatePdf,
+  buildVerifyUrl,
+} from "../src/services/certificatePdf";
 
 const WEB = "MERN / MEAN Stack";
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -27,6 +31,12 @@ const goodReview = {
   scores: { correctness: 4, codeQuality: 4, completeness: 4, communication: 4 },
   decision: "approved" as const,
   feedback: "Good work, clean code and clear notes.",
+};
+// supertest does not keep a pdf as bytes unless we tell it to
+const binary = (res: any, done: (err: Error | null, body: Buffer) => void) => {
+  const chunks: Buffer[] = [];
+  res.on("data", (chunk: Buffer) => chunks.push(chunk));
+  res.on("end", () => done(null, Buffer.concat(chunks)));
 };
 
 // makes the 8 tasks of a cohort and domain, once
@@ -213,6 +223,64 @@ describe("GET /api/certificates/mine", () => {
     expect(asReviewer.status).toBe(403);
 
     const noToken = await request(app).get("/api/certificates/mine");
+    expect(noToken.status).toBe(401);
+  });
+});
+
+describe("the certificate pdf", () => {
+  it("the qr code address uses the client url and the code", () => {
+    process.env.CLIENT_URL = "https://portal.example.com/";
+    expect(buildVerifyUrl("abc_123-XYZ")).toBe(
+      "https://portal.example.com/verify/abc_123-XYZ",
+    );
+    delete process.env.CLIENT_URL;
+    expect(buildVerifyUrl("abc")).toBe("http://localhost:5173/verify/abc");
+  });
+
+  it("is a real pdf file", async () => {
+    const pdf = await buildCertificatePdf({
+      holder: "Test Holder",
+      domain: WEB,
+      issuedAt: new Date("2026-12-27"),
+      code: generateCode(),
+      verifyUrl: "http://localhost:5173/verify/test",
+    });
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(pdf.length).toBeGreaterThan(2000);
+  });
+
+  it("an intern with a certificate can download it, others get an error", async () => {
+    const cohortId = await createCohort();
+    const tasks = await makeTasks(cohortId);
+    const a = await seed("a@test.com", cohortId, tasks);
+    const b = await seed("b@test.com", cohortId, tasks);
+    const reviewer = await makeReviewer();
+
+    await approve(a.submissions, 8, reviewer.id);
+    await issueCertificateIfEligible(a.intern.internId);
+
+    const ok = await request(app)
+      .get("/api/certificates/mine/pdf")
+      .set(auth(a.intern.token))
+      .buffer(true)
+      .parse(binary);
+    expect(ok.status).toBe(200);
+    expect(ok.headers["content-type"]).toContain("application/pdf");
+    expect(ok.headers["content-disposition"]).toContain("attachment");
+    expect(Buffer.from(ok.body).subarray(0, 5).toString()).toBe("%PDF-");
+
+    // intern B has no certificate yet
+    const none = await request(app)
+      .get("/api/certificates/mine/pdf")
+      .set(auth(b.intern.token));
+    expect(none.status).toBe(404);
+
+    const asReviewer = await request(app)
+      .get("/api/certificates/mine/pdf")
+      .set(auth(reviewer.token));
+    expect(asReviewer.status).toBe(403);
+
+    const noToken = await request(app).get("/api/certificates/mine/pdf");
     expect(noToken.status).toBe(401);
   });
 });
