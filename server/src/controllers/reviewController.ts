@@ -6,6 +6,7 @@ import { Submission } from "../models/Submission";
 import { Task } from "../models/Task";
 import { Intern } from "../models/Intern";
 import { User } from "../models/User";
+import { issueCertificateIfEligible } from "../services/certificateService";
 
 type AuthUser = { id: string; role: "admin" | "reviewer" | "intern" };
 // requireAuth puts the id in res.locals, requireRole puts the role
@@ -127,7 +128,20 @@ export async function createReview(req: Request, res: Response) {
       reviewer: auth.id,
       ...parsed.data,
     });
-    res.status(201).json({ review });
+
+    // the 8th approved task gives the intern a certificate
+    let certificateIssued = false;
+    if (parsed.data.decision === "approved") {
+      try {
+        const result = await issueCertificateIfEligible(submission.intern);
+        certificateIssued = result.created;
+      } catch (err) {
+        // the review is already saved, so a problem here must not fail the request
+        console.error("certificate error:", err);
+      }
+    }
+
+    res.status(201).json({ review, certificateIssued });
   } catch (err: any) {
     if (err?.code === 11000) {
       return res

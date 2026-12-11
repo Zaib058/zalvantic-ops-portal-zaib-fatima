@@ -7,6 +7,7 @@ import cohortRoutes from "./routes/cohortRoutes";
 import taskRoutes from "./routes/taskRoutes";
 import myTaskRoutes from "./routes/myTaskRoutes";
 import reviewRoutes from "./routes/reviewRoutes";
+import certificateRoutes from "./routes/certificateRoutes";
 
 const app = express();
 
@@ -19,6 +20,7 @@ app.use("/api/cohorts", cohortRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/my-tasks", myTaskRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/certificates", certificateRoutes);
 // just to check the server is working
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
