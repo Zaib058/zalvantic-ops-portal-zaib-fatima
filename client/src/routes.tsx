@@ -17,6 +17,8 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      {/* public: no login needed */}
+      <Route path="/verify/:code" element={<VerifyPage />} />
       <Route
         element={
           <ProtectedRoute>
@@ -33,8 +35,6 @@ export default function AppRoutes() {
         <Route path="/review" element={<ReviewQueuePage />} />
         <Route path="/review/:id" element={<ReviewPage />} />
         <Route path="/timeline" element={<TimelinePage />} />
-        {/* public: no login needed */}
-        <Route path="/verify/:code" element={<VerifyPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
