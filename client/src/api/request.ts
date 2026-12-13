@@ -24,7 +24,7 @@ export async function request<T>(
     const data = await res.json().catch(() => ({}));
     // a wrong role keeps the old text, other 403 messages (like "not released yet") come from the server
     if (data.message === "you do not have permission") {
-      throw new Error("Only admins can see this page");
+      throw new Error("You do not have permission to see this page");
     }
     throw new Error(data.message || "You are not allowed to do this");
   }

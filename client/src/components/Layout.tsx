@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { getMe, clearToken, type User } from "../api/auth";
+import { NavLink, useLocation, useNavigate, useOutlet } from "react-router-dom";
+import { AnimatePresence } from "motion/react";
+import PageTransition from "./PageTransition";
 
 export default function Layout() {
   const [user, setUser] = useState<User | null>(null);
   const navigate = useNavigate();
-
+  const location = useLocation();
+  const outlet = useOutlet();
   useEffect(() => {
     getMe()
       .then(setUser)
@@ -50,7 +53,9 @@ export default function Layout() {
       </nav>
 
       <main className="page">
-        <Outlet />
+        <AnimatePresence mode="wait">
+          <PageTransition key={location.pathname}>{outlet}</PageTransition>
+        </AnimatePresence>
       </main>
     </div>
   );

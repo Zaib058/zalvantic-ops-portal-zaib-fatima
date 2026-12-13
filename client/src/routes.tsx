@@ -11,11 +11,14 @@ import MyTasksPage from "./pages/MyTasksPage";
 import ReviewQueuePage from "./pages/ReviewQueuePage";
 import ReviewPage from "./pages/ReviewPage";
 import TimelinePage from "./pages/TimelinePage";
+import VerifyPage from "./pages/VerifyPage";
 
 export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      {/* public: no login needed */}
+      <Route path="/verify/:code" element={<VerifyPage />} />
       <Route
         element={
           <ProtectedRoute>
