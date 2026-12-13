@@ -2,7 +2,7 @@
 
 This is the project I'm building during my MERN stack internship at Zalvantic. The idea is a portal that runs a remote internship: cohorts, weekly tasks, reviews and certificates that anyone can verify.
 
-I'm building it one week at a time. So far there is a login system (week 1), roles and intern management (week 2), cohorts with a CSV import (week 3), weekly tasks with submissions (week 4), and reviews with feedback (week 5).
+I'm building it one week at a time. So far there is a login system (week 1), roles and intern management (week 2), cohorts with a CSV import (week 3), weekly tasks with submissions (week 4), reviews with feedback (week 5), and certificates that anyone can verify (week 6).
 
 ## Where the project is
 
@@ -13,7 +13,7 @@ I'm building it one week at a time. So far there is a login system (week 1), rol
 | 3    | Cohorts, domains and CSV import | 22/11/2026 | Done        |
 | 4    | Weekly tasks and submissions    | 29/11/2026 | Done        |
 | 5    | Reviews and feedback            | 07/12/2026 | Done        |
-| 6    | Certificates and verification   | 13/12/2026 | Not started |
+| 6    | Certificates and verification   | 13/12/2026 | Done        |
 | 7    | Automation, emails and security | 20/12/2026 | Not started |
 | 8    | Tests, Docker and deployment    | 27/12/2026 | Not started |
 
@@ -59,27 +59,40 @@ I'm building it one week at a time. So far there is a login system (week 1), rol
 - **Client.** A Reviews page and a review form for reviewers and admins, and a Timeline page for interns. Both links only show for the right role.
 - **139 tests** in total (7 new ones for reviews).
 
+## What's in week 6
+
+- **Certificates.** When an intern's 8th task gets an approved review, a certificate is made automatically. It has a long random code (24 random bytes, 32 characters, never a number that counts up). An intern can only have one certificate, and a review that asks for changes does not count.
+- **The PDF.** An intern can download the certificate as a PDF with their name, the domain, the date, the code and a QR code.
+- **The public check.** `GET /api/verify/:code` needs no login. It returns the holder, the domain and the date for a real code, and "not found" for a wrong one. The page `/verify/:code` shows the same thing, and it is outside the login layout.
+- **The intern's dashboard.** A card with 8 progress segments, and when the certificate exists, buttons to download the PDF, copy the verify link and open the verify page.
+- **A new look.** A design system (colors, spacing, animated cards, buttons, page transitions, a 0 to 5 score selector and loading skeletons) made with the Motion library.
+- **A demo script.** `npm run seed:demo` makes an intern with 7 approved weeks, so the certificate can be made live by approving the 8th.
+- **151 tests** in total (12 new ones).
+
 ## Tech used
 
-Node.js, Express, MongoDB (Atlas) with Mongoose, TypeScript, Zod, JWT, bcrypt, helmet, cors, multer, csv-parse, React with Vite, React Router, Jest and Supertest.
+Node.js, Express, MongoDB (Atlas) with Mongoose, TypeScript, Zod, JWT, bcrypt, helmet, cors, multer, csv-parse, React with Vite, React Router, Jest and Supertest, pdfkit (the PDF, version 0.20) and qrcode (the QR code)
+, Motion (animations and page transitions)
 
 ## Folder structure
 
 ```
 server/
   src/
-      models/        User, Intern, Cohort, Task, Submission, Review
-    controllers/   auth, intern, cohort, import, task, submission and review logic
-    routes/        /api/auth, /api/interns, /api/cohorts, /api/tasks, /api/my-tasks and /api/reviews
+      models/        User, Intern, Cohort, Task, Submission, Review ,Certificate
+    controllers/   auth, intern, cohort, import, task, submission, review, certicate and verify logic
+    routes/        /api/auth, /api/interns, /api/cohorts, /api/tasks, /api/my-tasks, /api/reviews, /api/certificates and /api/verify
     middleware/    requireAuth, requireRole
-    services/      token helpers (sign and verify)
+    services/      token helpers (sign and verify), certificate codes and rules, certificate pdf
     app.ts         builds the express app
     server.ts      connects to MongoDB and starts the server
   tests/           auth, intern, cohort, import, task, submission and review tests
+      scripts/       the demo seed script
   client/
   src/
     api/           calls to the server
-    pages/         login, dashboard, interns, import, cohorts, tasks, my tasks, review queue, review and timeline pages    components/    Layout (top bar), ProtectedRoute, CohortCard, MyTaskCard
+    pages/         login, dashboard, interns, import, cohorts, tasks, my tasks, review queue, review, timeline pages and verify page
+    components/    Layout (top bar), ProtectedRoute, CohortCard, MyTaskCard, certificate card, score selector, skeleton, page transition
     routes.tsx
 docs/              diagrams, screenshots and a sample csv
 .env.example
@@ -104,6 +117,7 @@ You need Node 20 or newer and a MongoDB database. I used a free Atlas cluster.
    JWT_SECRET=a long random string
    MONGO_URI_TEST=same string but ending in /ops-portal-test
    CLIENT_URL=http://localhost:5173
+
    ```
 
    You can make a secret with:
@@ -154,6 +168,8 @@ You need Node 20 or newer and a MongoDB database. I used a free Atlas cluster.
 
 10. To try the reviews, make a reviewer. Register a user (for example `reviewer@example.com`), then log in as the admin and send a `PATCH` to `http://localhost:5000/api/reviews/reviewers/<the user id>` with the body `{ "domain": "MERN / MEAN Stack" }`. The domain has to be the same as the domain of the task. Log in as that reviewer, open **Reviews** and review a submission. Then log in as the intern who sent it and open **Timeline** to see the feedback.
 
+11. To see a certificate without approving eight weeks by hand, run `cd server && npm run seed:demo -- "Your Name"`. Log in as `certreviewer@demo.com` (password `password123`), open **Reviews** and approve the week 8 submission. Then log in as `certdemo@demo.com` and the certificate is on the dashboard.
+
 ## How to run the tests
 
 ```bash
@@ -197,6 +213,9 @@ The tests use the second database from `MONGO_URI_TEST`. It has to be a differen
 | POST   | `/api/reviews/submissions/:id`     | reviewer, admin | saves a review (scores, decision, feedback), 409 if it already has one            |
 | GET    | `/api/reviews/timeline`            | an intern       | lists my released tasks, with my submission, my review and a status               |
 | PATCH  | `/api/reviews/reviewers/:userId`   | admin           | makes a user a reviewer of one domain                                             |
+| GET    | `/api/certificates/mine`           | an intern       | my progress (approved of 8) and my certificate, if I have one                     |
+| GET    | `/api/certificates/mine/pdf`       | an intern       | downloads my certificate as a PDF file, 404 if I have none                        |
+| GET    | `/api/verify/:code`                | nobody (public) | holder, domain and date of a real certificate, 404 `not found` for any other code |
 
 Protected routes expect the header `Authorization: Bearer <token>`. No token gives 401, and the wrong role gives 403.
 
@@ -265,6 +284,18 @@ A reviewer is a user with the role `reviewer` and a `domain`. The queue is made 
 When a review is saved, the server runs seven checks in this order: the role, the body (Zod), that the reviewer has a domain, that the submission exists, that its task is in the reviewer's domain, that it has no review yet, and then it saves. The role and the user id are read from `res.locals`, which `requireAuth` and `requireRole` fill in, like in the other routes.
 
 The timeline starts from the released tasks of the intern's own cohort and domain, then adds the intern's own submissions and the reviews of those submissions. The status is worked out on the server: `approved` or `changes_requested` if there is a review, `submitted` if there is only a submission, `overdue` if the due date has passed with nothing sent, and `not_submitted` otherwise.
+
+### Certificates and verification (week 6)
+
+![Certificates and verification](docs/images/9-certificates-and-verification.png)
+
+An intern can only have one certificate: `intern` is `unique` in the model, and so is `code`. After a review is saved with the decision `approved`, the server counts the approved weeks of the intern's own cohort and domain. At 8 it makes the certificate. If the check runs again it returns the same certificate and never makes a second one. A problem while making the certificate can't fail the review, because the review is already saved.
+
+The code is made with `crypto.randomBytes(24)` written in `base64url`. Nobody can guess the next one, and an intern can't see anybody else's.
+
+The PDF is drawn with pdfkit, and the QR code with qrcode. The QR code holds `CLIENT_URL/verify/<code>`. I tested this by scanning the QR code from the PDF.
+
+The verify route is public on purpose, so it sits without `requireAuth`. It only sends `holder`, `domain` and `issuedAt`, so there are no emails and no ids. A code with a wrong format gets the same "not found" as a code that doesn't exist, without asking the database. On the client, the verify page is outside the layout with the menu, so a visitor sees only the certificate.
 
 ## Trying it by hand
 
@@ -422,6 +453,46 @@ The timeline starts from the released tasks of the intern's own cohort and domai
 
 ![Intern blocked](docs/screenshots/week5-08-intern-403.png)
 
+### Week 6: certificates and verification
+
+**1. An intern with 7 of 8 weeks approved**
+
+![Progress](docs/screenshots/week6-01-progress.png)
+
+**2. The reviewer's queue: the last submission waits**
+
+![Queue](docs/screenshots/week6-02-review-queue-week-8.png)
+
+**3. After the 8th approval the certificate is ready**
+
+![Ready](docs/screenshots/week6-03-certificate-ready.png)
+
+**4. The certificate as a PDF, with its QR code**
+
+![PDF](docs/screenshots/week6-04-certificate-pdf.png)
+
+**5. The verify page in a private window: no login needed**
+
+![Valid](docs/screenshots/week6-05-verify-valid.png)
+
+**6. A code that doesn't exist: not found**
+
+![Not found](docs/screenshots/week6-06-verify-not-found.png)
+
+**7. The same checks against the API: 404 for a wrong code**
+
+![API 404](docs/screenshots/week6-07-api-not-found.png)
+
+![API 404 again](docs/screenshots/week6-08-api-not-found-2.png)
+
+**8. The timeline with the reviews of all 8 weeks**
+
+![Timeline](docs/screenshots/week6-10-timeline-reviews.png)
+
+**9. All tests passing**
+
+![Tests](docs/screenshots/week6-09-tests-passing.png)
+
 ## Things I know are not perfect yet
 
 - The token is stored in `localStorage`. Scripts injected into the page could read it, so httpOnly cookies would be safer.
@@ -441,6 +512,11 @@ The timeline starts from the released tasks of the intern's own cohort and domai
 - The 3 extra days for late submissions are a constant in the code and not a setting.
 - The dates are saved in UTC and shown in the time zone of the browser.
 - The client has no tests yet.
+- The QR code points to `CLIENT_URL`. While the app only runs on my computer, that is `localhost`, so a phone can't open it. It will work after the deployment in week 8.
+- Certificates can't be cancelled or issued again. If a review was wrong, it has to be fixed in the database.
+- The verify route has no rate limit yet. The code can't be guessed, but the limit is planned for week 7.
+- Names with letters outside basic English (for example Urdu or Arabic) won't show on the PDF, because it uses the built-in PDF fonts.
+- The intern's status doesn't change to `completed` when the certificate is made.
 
 ## Learning log
 
@@ -488,6 +564,16 @@ The timeline starts from the released tasks of the intern's own cohort and domai
 - Timeline: the same intern route shows the whole story of a task (not submitted, overdue, submitted, approved), so I work out the status on the server and not in the page.
 - Still unclear: what should happen when a reviewer asks for changes and the intern sends the work again? Right now there is only one review for each submission. I will think about this before week 6, because the certificate needs all 8 tasks to be approved.
 
+**Week 6**
+
+- `certificateService.ts` was saved as `CertificateService.ts`. Windows doesn't care about capital letters, but TypeScript warned about it and Linux (my CI in week 8) would break. I renamed the file in two steps, through a temporary name.
+- I ran `npx jest` in the project root and not in `server`, so `npx` tried to install a new Jest. I learned to check which folder the terminal is in.
+- All tests failed after I installed `pdfkit`. The newest version (0.21) needs `fontkit` 3, which is ESM-only, and Jest can't load it. I pinned `pdfkit` to 0.20, which uses `fontkit` 2, and the tests passed again (151).
+- My first verify route sat inside the protected layout, so the page showed the menu and would have sent a visitor to the login page. I only noticed because I was logged in. I moved the route next to `/login` and checked it in a private window.
+- The QR code: I decoded it from the PDF to check that it holds the right address, not only that it looks like a QR code.
+- Design: I added Motion for transitions. I used `useOutlet` instead of `<Outlet />` so the old page can finish its exit animation. I also respect the "reduce motion" setting.
+- Still unclear: what should happen to an intern's `completed` status, and should a certificate be cancellable? I will think about it in week 7.
+
 ## Resources I used
 
 - Git and GitHub: the Git and GitHub course by Shradha Khapra on the Apna College YouTube channel.
@@ -501,6 +587,7 @@ The timeline starts from the released tasks of the intern's own cohort and domai
 - Week 3: [Week 3: Organise people into cohorts and domains](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/3)
 - Week 4: [Week 4: Weekly tasks and submissions](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/4)
 - Week 5: [Week 5: Close the loop with reviews](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/5)
+- Week 6: [Week 6: Prove a certificate is real](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/6)
 
 ---
 
