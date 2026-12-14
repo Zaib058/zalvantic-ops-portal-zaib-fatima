@@ -9,7 +9,8 @@
     "start": "node dist/server.js",
     "test": "jest --runInBand",
     "seed:demo": "ts-node --transpile-only src/scripts/seedCertificateDemo.ts",
-    "mail:test": "ts-node --transpile-only src/scripts/sendTestMail.ts"
+    "mail:test": "ts-node --transpile-only src/scripts/sendTestMail.ts",
+    "jobs:run": "ts-node --transpile-only src/scripts/runJobs.ts"
   },
   "keywords": [],
   "author": "",
