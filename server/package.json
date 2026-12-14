@@ -8,7 +8,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "jest --runInBand",
-    "seed:demo": "ts-node --transpile-only src/scripts/seedCertificateDemo.ts"
+    "seed:demo": "ts-node --transpile-only src/scripts/seedCertificateDemo.ts",
+    "mail:test": "ts-node --transpile-only src/scripts/sendTestMail.ts"
   },
   "keywords": [],
   "author": "",
@@ -24,6 +25,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.11.4",
     "multer": "^2.5.0",
+    "node-cron": "^4.6.0",
     "nodemailer": "^10.6.7",
     "pdfkit": "^0.20.0",
     "qrcode": "^1.5.4",
