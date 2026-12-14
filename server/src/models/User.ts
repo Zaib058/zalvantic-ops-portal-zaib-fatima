@@ -15,6 +15,8 @@ const userSchema = new Schema(
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ROLES, default: "intern" },
     domain: { type: String, trim: true },
+    // when the scheduler last reminded this reviewer
+    lastReminderAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

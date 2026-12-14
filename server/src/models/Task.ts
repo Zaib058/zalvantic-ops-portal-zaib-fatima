@@ -9,6 +9,9 @@ const taskSchema = new Schema(
     brief: { type: String, required: true, trim: true },
     releaseAt: { type: Date, required: true },
     dueAt: { type: Date, required: true },
+    // set by the scheduler, so each step happens only once
+    releasedAt: { type: Date, default: null },
+    closedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
