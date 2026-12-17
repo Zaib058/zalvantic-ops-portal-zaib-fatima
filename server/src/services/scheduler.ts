@@ -7,6 +7,7 @@ import Review from "../models/Review";
 import { DAY, LATE_DAYS } from "./taskRules";
 import { sendMail } from "./mailService";
 import { reviewerReminderMail, taskReleasedMail } from "./mailTemplates";
+import { writeAudit } from "./auditService";
 
 // a task that should have been released longer ago than this (for example
 // because the server was off) is marked as released, but nobody gets a mail
@@ -34,27 +35,42 @@ export async function releaseDueTasks(now: Date) {
 
     const tooOld =
       now.getTime() - task.releaseAt.getTime() > CATCH_UP_DAYS * DAY;
-    if (tooOld) continue;
+    let mailedForTask = 0;
 
-    const interns = await Intern.find({
-      cohort: task.cohort,
-      domain: task.domain,
-      status: "active",
-    }).populate("user", "name email");
+    if (!tooOld) {
+      const interns = await Intern.find({
+        cohort: task.cohort,
+        domain: task.domain,
+        status: "active",
+      }).populate("user", "name email");
 
-    for (const intern of interns) {
-      const user = intern.user as unknown as { name: string; email: string };
-      await sendMail(
-        taskReleasedMail({
-          to: user.email,
-          name: user.name,
-          week: task.weekNumber,
-          title: task.title,
-          dueAt: task.dueAt,
-        }),
-      );
-      mailed++;
+      for (const intern of interns) {
+        const user = intern.user as unknown as { name: string; email: string };
+        await sendMail(
+          taskReleasedMail({
+            to: user.email,
+            name: user.name,
+            week: task.weekNumber,
+            title: task.title,
+            dueAt: task.dueAt,
+          }),
+        );
+        mailedForTask++;
+      }
     }
+    mailed += mailedForTask;
+
+    // the system did this, so there is no actor
+    await writeAudit({
+      action: "task.released",
+      targetType: "Task",
+      targetId: String(task._id),
+      details: {
+        week: task.weekNumber,
+        domain: task.domain,
+        mailed: mailedForTask,
+      },
+    });
   }
 
   return { released, mailed };
@@ -74,7 +90,14 @@ export async function closeFinishedTasks(now: Date) {
       { closedAt: now },
       { returnDocument: "after" },
     );
-    if (claimed) closed++;
+    if (!claimed) continue;
+    closed++;
+    await writeAudit({
+      action: "task.closed",
+      targetType: "Task",
+      targetId: String(task._id),
+      details: { week: task.weekNumber, domain: task.domain },
+    });
   }
 
   return { closed };

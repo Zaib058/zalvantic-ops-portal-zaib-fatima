@@ -9,6 +9,8 @@ import {
   buildCertificatePdf,
   buildVerifyUrl,
 } from "../services/certificatePdf";
+import { writeAudit } from "../services/auditService";
+
 // GET /api/certificates/mine  -> my progress and my certificate, if I have one
 export async function getMyCertificate(req: Request, res: Response) {
   const intern = await Intern.findOne({ user: res.locals.userId }).lean();
@@ -53,7 +55,13 @@ export async function downloadMyCertificatePdf(req: Request, res: Response) {
     code: certificate.code,
     verifyUrl: buildVerifyUrl(certificate.code),
   });
-
+  await writeAudit({
+    actor: res.locals.userId,
+    action: "certificate.downloaded",
+    targetType: "Certificate",
+    targetId: String(certificate._id),
+    ip: req.ip,
+  });
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader(
     "Content-Disposition",
