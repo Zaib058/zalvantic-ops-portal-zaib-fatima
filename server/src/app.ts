@@ -9,12 +9,48 @@ import myTaskRoutes from "./routes/myTaskRoutes";
 import reviewRoutes from "./routes/reviewRoutes";
 import certificateRoutes from "./routes/certificateRoutes";
 import verifyRoutes from "./routes/verifyRoutes";
+import auditRoutes from "./routes/auditRoutes";
+import { apiLimiter } from "./middleware/rateLimit";
+import { errorHandler, notFound } from "./middleware/errorHandler";
 
 const app = express();
 
-app.use(helmet());
-app.use(cors());
-app.use(express.json());
+// behind a proxy (for example when deployed) the real address of the visitor
+// comes from the proxy. Set TRUST_PROXY=1 there, or every visitor would share
+// one rate limit.
+if (process.env.TRUST_PROXY)
+  app.set("trust proxy", Number(process.env.TRUST_PROXY));
+
+// this is an api that only sends json, so the browser is told not to load
+// anything from it and not to put it in a frame
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+    },
+    crossOriginResourcePolicy: { policy: "same-site" },
+    referrerPolicy: { policy: "no-referrer" },
+  }),
+);
+
+// only our own client may call the api from a browser
+const allowedOrigin = () => process.env.CLIENT_URL || "http://localhost:5173";
+app.use(
+  cors({
+    origin: (origin, callback) =>
+      callback(null, !origin || origin === allowedOrigin()),
+  }),
+);
+
+app.use(express.json({ limit: "100kb" }));
+
+// answers can hold personal data, so they must not be kept by a browser
+app.use("/api", (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
+app.use("/api", apiLimiter);
+
 app.use("/api/auth", authRoutes);
 app.use("/api/interns", internRoutes);
 app.use("/api/cohorts", cohortRoutes);
@@ -23,9 +59,14 @@ app.use("/api/my-tasks", myTaskRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/certificates", certificateRoutes);
 app.use("/api/verify", verifyRoutes);
+app.use("/api/audit", auditRoutes);
 // just to check the server is working
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
 });
+
+// these two must stay last
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;
