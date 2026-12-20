@@ -36,6 +36,7 @@ export default function Layout() {
             <NavLink to="/interns">Interns</NavLink>
             <NavLink to="/cohorts">Cohorts</NavLink>
             <NavLink to="/tasks">Tasks</NavLink>
+            <NavLink to="/audit">Audit</NavLink>
           </>
         )}
         {user?.role === "intern" && (
