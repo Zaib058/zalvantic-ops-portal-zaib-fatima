@@ -6,6 +6,7 @@ import { z } from "zod";
 import { User } from "../models/User";
 import { Intern } from "../models/Intern";
 import { Cohort } from "../models/Cohort";
+import { writeAudit } from "../services/auditService";
 
 const MAX_ROWS = 200;
 const COLUMNS = ["name", "email", "password", "domain"];
@@ -69,21 +70,17 @@ export async function importInterns(
   // the columns are checked on the header line, not on the first row
   const missingColumns = COLUMNS.filter((c) => !header.includes(c));
   if (missingColumns.length > 0) {
-    return res
-      .status(400)
-      .json({
-        message: `the file is missing these columns: ${missingColumns.join(", ")}`,
-      });
+    return res.status(400).json({
+      message: `the file is missing these columns: ${missingColumns.join(", ")}`,
+    });
   }
   if (rows.length === 0) {
     return res.status(400).json({ message: "the file has no rows" });
   }
   if (rows.length > MAX_ROWS) {
-    return res
-      .status(400)
-      .json({
-        message: `the file has too many rows, the limit is ${MAX_ROWS}`,
-      });
+    return res.status(400).json({
+      message: `the file has too many rows, the limit is ${MAX_ROWS}`,
+    });
   }
 
   try {
@@ -146,7 +143,14 @@ export async function importInterns(
         errors.push({ row: i + 2, email, message: "could not save this row" });
       }
     }
-
+    await writeAudit({
+      actor: res.locals.userId,
+      action: "import.interns",
+      targetType: "Cohort",
+      targetId: cohortId,
+      ip: req.ip,
+      details: { total: rows.length, imported, failed: errors.length },
+    });
     res.json({ total: rows.length, imported, failed: errors.length, errors });
   } catch (err) {
     next(err);

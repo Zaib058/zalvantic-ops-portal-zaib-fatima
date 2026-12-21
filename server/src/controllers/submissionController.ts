@@ -5,8 +5,7 @@ import { Intern } from "../models/Intern";
 import { Task } from "../models/Task";
 import { Submission } from "../models/Submission";
 
-const DAY = 24 * 60 * 60 * 1000;
-const LATE_DAYS = 3; // a submission is still taken this long after the due date, marked as late
+import { DAY, LATE_DAYS } from "../services/taskRules";
 
 const bodySchema = z.object({
   links: z

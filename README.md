@@ -2,7 +2,7 @@
 
 This is the project I'm building during my MERN stack internship at Zalvantic. The idea is a portal that runs a remote internship: cohorts, weekly tasks, reviews and certificates that anyone can verify.
 
-I'm building it one week at a time. So far there is a login system (week 1), roles and intern management (week 2), cohorts with a CSV import (week 3), weekly tasks with submissions (week 4), reviews with feedback (week 5), and certificates that anyone can verify (week 6).
+I'm building it one week at a time. So far there is a login system (week 1), roles and intern management (week 2), cohorts with a CSV import (week 3), weekly tasks with submissions (week 4), reviews with feedback (week 5), certificates that anyone can verify (week 6), and automation, mail, an audit log and security (week 7).
 
 ## Where the project is
 
@@ -14,7 +14,7 @@ I'm building it one week at a time. So far there is a login system (week 1), rol
 | 4    | Weekly tasks and submissions    | 29/11/2026 | Done        |
 | 5    | Reviews and feedback            | 07/12/2026 | Done        |
 | 6    | Certificates and verification   | 13/12/2026 | Done        |
-| 7    | Automation, emails and security | 20/12/2026 | Not started |
+| 7    | Automation, emails and security | 20/12/2026 | Done        |
 | 8    | Tests, Docker and deployment    | 27/12/2026 | Not started |
 
 ## What's in week 1
@@ -69,25 +69,38 @@ I'm building it one week at a time. So far there is a login system (week 1), rol
 - **A demo script.** `npm run seed:demo` makes an intern with 7 approved weeks, so the certificate can be made live by approving the 8th.
 - **151 tests** in total (12 new ones).
 
+## What's in week 7
+
+- **A scheduler.** Every full hour (and once when the server starts, to catch up), a job releases the tasks whose time has come, closes the tasks whose late days are over, and reminds reviewers who have work waiting. Each step marks what it did (`releasedAt`, `closedAt`, `lastReminderAt`), so running it twice never does anything twice.
+- **Mail.** Interns get a mail when a task opens, when it is reviewed, and when the certificate is ready. Reviewers get a reminder, once a day at most. In development the mails go to a free Ethereal inbox, and in the tests to a list in memory. A problem with a mail never breaks the request that started it.
+- **An audit log.** Logins, failed logins, registrations, every change to interns, cohorts and tasks, imports, reviews, certificates and everything the scheduler does are written down. Only an admin can read it, in the portal or at `GET /api/audit`, and nothing can change or delete an entry.
+- **Security.** Rate limits (login 10 tries in 15 minutes, the public certificate check 30 a minute, 600 for the rest of the API), CORS only for my own client, strict helmet settings, a 100 kb body limit, `no-store` on every API answer, and one error handler that never shows the real error to the caller.
+- **The security checklist.** I went through the OWASP Top 10:2025 and wrote down what is done, where, and what is still open: [docs/security.md](docs/security.md).
+- **A simulated 8 week internship.** One test moves a fake clock through 8 weeks and checks every release, deadline, review, mail, audit entry and the certificate.
+- **Tests.** 200 tests in total (35 new ones in week 7).
+-
+
 ## Tech used
 
 Node.js, Express, MongoDB (Atlas) with Mongoose, TypeScript, Zod, JWT, bcrypt, helmet, cors, multer, csv-parse, React with Vite, React Router, Jest and Supertest, pdfkit (the PDF, version 0.20) and qrcode (the QR code)
-, Motion (animations and page transitions)
+, Motion (animations and page transitions), node-cron (the scheduler)
+, nodemailer, with Ethereal as the test inbox
+, express-rate-limit (rate limits)
 
 ## Folder structure
 
 ```
 server/
   src/
-      models/        User, Intern, Cohort, Task, Submission, Review ,Certificate
-    controllers/   auth, intern, cohort, import, task, submission, review, certicate and verify logic
-    routes/        /api/auth, /api/interns, /api/cohorts, /api/tasks, /api/my-tasks, /api/reviews, /api/certificates and /api/verify
-    middleware/    requireAuth, requireRole
-    services/      token helpers (sign and verify), certificate codes and rules, certificate pdf
+      models/        User, Intern, Cohort, Task, Submission, Review ,Certificate, AuditLog
+    controllers/   auth, intern, cohort, import, task, submission, review, certicate and verify logic, audit logic
+    routes/        /api/auth, /api/interns, /api/cohorts, /api/tasks, /api/my-tasks, /api/reviews, /api/certificates and /api/verify, /api/audit
+    middleware/    requireAuth, requireRole, rate limits, error handler
+    services/      token helpers (sign and verify), certificate codes and rules, certificate pdf, scheduler, mail, mail templates, notifications, audit, task time rules
     app.ts         builds the express app
     server.ts      connects to MongoDB and starts the server
   tests/           auth, intern, cohort, import, task, submission and review tests
-      scripts/       the demo seed script
+      scripts/       the demo seed script, sendTestMail, runJobs
   client/
   src/
     api/           calls to the server
@@ -127,6 +140,7 @@ You need Node 20 or newer and a MongoDB database. I used a free Atlas cluster.
    ```
 
    The `.env` file is ignored by Git, so it never gets pushed.
+   For mail, leave the `SMTP_*` and `MAIL_FROM` lines empty to get an automatic Ethereal test account, or paste the settings of your own account from https://ethereal.email/create. Mail never reaches real people in development. Other settings: `SCHEDULER=off` turns the scheduler off, and `TRUST_PROXY=1` must be set when the server runs behind a proxy (for example when deployed), or all visitors would share one rate limit.
 
 3. Start the backend:
 
@@ -170,6 +184,9 @@ You need Node 20 or newer and a MongoDB database. I used a free Atlas cluster.
 
 11. To see a certificate without approving eight weeks by hand, run `cd server && npm run seed:demo -- "Your Name"`. Log in as `certreviewer@demo.com` (password `password123`), open **Reviews** and approve the week 8 submission. Then log in as `certdemo@demo.com` and the certificate is on the dashboard.
 
+12. To see the mail, run `cd server && npm run mail:test`. The console prints a link where you can read the mail.
+13. To run the scheduler once by hand, run `cd server && npm run jobs:run`. It prints how many tasks it released and closed and how many mails it sent. Running it again prints zeros.
+
 ## How to run the tests
 
 ```bash
@@ -177,45 +194,47 @@ cd server
 npm test
 ```
 
-The tests use the second database from `MONGO_URI_TEST`. It has to be a different database from the real one, because the tests delete all users, interns, cohorts, tasks and submissions after each test. The whole run takes about 4 minutes, because many tests hash passwords. The tests for tasks count their dates from the current time, so they don't go out of date.
+The whole run is about 200 tests and takes around 10 minutes, because every test talks to the database over the internet. The tests switch the rate limits off, except the tests that check them (`RATE_LIMIT=on`), and no mail is sent: it goes to a list in memory.
 
-![All 139 tests passing](docs/screenshots/week5-09-tests-passing.png)
+![All 200 tests passing](docs/screenshots/week5-09-tests-passing.png)
 
 ## API
 
-| Method | Route                              | Who can call it | What it does                                                                      |
-| ------ | ---------------------------------- | --------------- | --------------------------------------------------------------------------------- |
-| GET    | `/api/health`                      | anyone          | checks that the server is running                                                 |
-| POST   | `/api/auth/register`               | anyone          | creates a user (always an intern)                                                 |
-| POST   | `/api/auth/login`                  | anyone          | returns an access token and the user                                              |
-| GET    | `/api/auth/me`                     | logged in       | returns the logged in user and their role                                         |
-| POST   | `/api/cohorts`                     | admin           | creates a cohort (name, startDate, domains)                                       |
-| GET    | `/api/cohorts`                     | admin           | lists the cohorts                                                                 |
-| GET    | `/api/cohorts/:id`                 | admin           | returns one cohort                                                                |
-| PATCH  | `/api/cohorts/:id`                 | admin           | updates the name, start date or domains                                           |
-| DELETE | `/api/cohorts/:id`                 | admin           | deletes a cohort that has no interns                                              |
-| POST   | `/api/interns`                     | admin           | creates an intern from a user id, a cohort id and a domain                        |
-| GET    | `/api/interns`                     | admin           | lists interns, with `search`, `cohort`, `domain`, `status`, `page` and `limit`    |
-| GET    | `/api/interns/:id`                 | admin           | returns one intern                                                                |
-| PATCH  | `/api/interns/:id`                 | admin           | updates the domain or the status                                                  |
-| DELETE | `/api/interns/:id`                 | admin           | deletes an intern                                                                 |
-| POST   | `/api/interns/import`              | admin           | imports interns from a csv file (form fields `cohortId` and `file`)               |
-| POST   | `/api/tasks`                       | admin           | creates a task (cohortId, domain, weekNumber, title, brief, releaseAt, dueAt)     |
-| GET    | `/api/tasks`                       | admin           | lists the tasks, with `cohort` and `domain` filters                               |
-| GET    | `/api/tasks/:id`                   | admin           | returns one task                                                                  |
-| PATCH  | `/api/tasks/:id`                   | admin           | updates the title, brief or the dates                                             |
-| DELETE | `/api/tasks/:id`                   | admin           | deletes a task that has no submissions                                            |
-| GET    | `/api/tasks/:id/submissions`       | admin           | lists the submissions of a task, with the name and email of the intern            |
-| GET    | `/api/my-tasks`                    | an intern       | lists the released tasks of my cohort and domain, with a status and my submission |
-| POST   | `/api/my-tasks/:taskId/submission` | an intern       | sends or replaces my links and note for a task                                    |
-| GET    | `/api/reviews/queue`               | reviewer, admin | lists the submissions without a review, for my domain (admin: all)                |
-| GET    | `/api/reviews/submissions/:id`     | reviewer, admin | returns one submission with its task, intern and review                           |
-| POST   | `/api/reviews/submissions/:id`     | reviewer, admin | saves a review (scores, decision, feedback), 409 if it already has one            |
-| GET    | `/api/reviews/timeline`            | an intern       | lists my released tasks, with my submission, my review and a status               |
-| PATCH  | `/api/reviews/reviewers/:userId`   | admin           | makes a user a reviewer of one domain                                             |
-| GET    | `/api/certificates/mine`           | an intern       | my progress (approved of 8) and my certificate, if I have one                     |
-| GET    | `/api/certificates/mine/pdf`       | an intern       | downloads my certificate as a PDF file, 404 if I have none                        |
-| GET    | `/api/verify/:code`                | nobody (public) | holder, domain and date of a real certificate, 404 `not found` for any other code |
+| Method | Route                              | Who can call it | What it does                                                                                 |
+| ------ | ---------------------------------- | --------------- | -------------------------------------------------------------------------------------------- |
+| GET    | `/api/health`                      | anyone          | checks that the server is running                                                            |
+| POST   | `/api/auth/register`               | anyone          | creates a user (always an intern)                                                            |
+| POST   | `/api/auth/login`                  | anyone          | returns an access token and the user                                                         |
+| GET    | `/api/auth/me`                     | logged in       | returns the logged in user and their role                                                    |
+| POST   | `/api/cohorts`                     | admin           | creates a cohort (name, startDate, domains)                                                  |
+| GET    | `/api/cohorts`                     | admin           | lists the cohorts                                                                            |
+| GET    | `/api/cohorts/:id`                 | admin           | returns one cohort                                                                           |
+| PATCH  | `/api/cohorts/:id`                 | admin           | updates the name, start date or domains                                                      |
+| DELETE | `/api/cohorts/:id`                 | admin           | deletes a cohort that has no interns                                                         |
+| POST   | `/api/interns`                     | admin           | creates an intern from a user id, a cohort id and a domain                                   |
+| GET    | `/api/interns`                     | admin           | lists interns, with `search`, `cohort`, `domain`, `status`, `page` and `limit`               |
+| GET    | `/api/interns/:id`                 | admin           | returns one intern                                                                           |
+| PATCH  | `/api/interns/:id`                 | admin           | updates the domain or the status                                                             |
+| DELETE | `/api/interns/:id`                 | admin           | deletes an intern                                                                            |
+| POST   | `/api/interns/import`              | admin           | imports interns from a csv file (form fields `cohortId` and `file`)                          |
+| POST   | `/api/tasks`                       | admin           | creates a task (cohortId, domain, weekNumber, title, brief, releaseAt, dueAt)                |
+| GET    | `/api/tasks`                       | admin           | lists the tasks, with `cohort` and `domain` filters                                          |
+| GET    | `/api/tasks/:id`                   | admin           | returns one task                                                                             |
+| PATCH  | `/api/tasks/:id`                   | admin           | updates the title, brief or the dates                                                        |
+| DELETE | `/api/tasks/:id`                   | admin           | deletes a task that has no submissions                                                       |
+| GET    | `/api/tasks/:id/submissions`       | admin           | lists the submissions of a task, with the name and email of the intern                       |
+| GET    | `/api/my-tasks`                    | an intern       | lists the released tasks of my cohort and domain, with a status and my submission            |
+| POST   | `/api/my-tasks/:taskId/submission` | an intern       | sends or replaces my links and note for a task                                               |
+| GET    | `/api/reviews/queue`               | reviewer, admin | lists the submissions without a review, for my domain (admin: all)                           |
+| GET    | `/api/reviews/submissions/:id`     | reviewer, admin | returns one submission with its task, intern and review                                      |
+| POST   | `/api/reviews/submissions/:id`     | reviewer, admin | saves a review (scores, decision, feedback), 409 if it already has one                       |
+| GET    | `/api/reviews/timeline`            | an intern       | lists my released tasks, with my submission, my review and a status                          |
+| PATCH  | `/api/reviews/reviewers/:userId`   | admin           | makes a user a reviewer of one domain                                                        |
+| GET    | `/api/certificates/mine`           | an intern       | my progress (approved of 8) and my certificate, if I have one                                |
+| GET    | `/api/certificates/mine/pdf`       | an intern       | downloads my certificate as a PDF file, 404 if I have none                                   |
+| GET    | `/api/verify/:code`                | nobody (public) | holder, domain and date of a real certificate, 404 `not found` for any other code            |
+| GET    | `/api/audit`                       | admin           | the audit log, newest first. Filters: `action` (start of the name), `actor`, `page`, `limit` |
+| GET    | `/api/audit/actions`               | admin           | the names of the actions that exist, for a filter list                                       |
 
 Protected routes expect the header `Authorization: Bearer <token>`. No token gives 401, and the wrong role gives 403.
 
@@ -296,6 +315,20 @@ The code is made with `crypto.randomBytes(24)` written in `base64url`. Nobody ca
 The PDF is drawn with pdfkit, and the QR code with qrcode. The QR code holds `CLIENT_URL/verify/<code>`. I tested this by scanning the QR code from the PDF.
 
 The verify route is public on purpose, so it sits without `requireAuth`. It only sends `holder`, `domain` and `issuedAt`, so there are no emails and no ids. A code with a wrong format gets the same "not found" as a code that doesn't exist, without asking the database. On the client, the verify page is outside the layout with the menu, so a visitor sees only the certificate.
+
+### Automation, mail and the audit log (week 7)
+
+![Automation and security](docs/images/10-automation-and-security.png)
+
+**The scheduler.** `runScheduledJobs(now)` does three steps in order: release, close, remind. `now` can be set, which is how the tests move the clock. Before a step acts on a task, it "claims" it with one database update (`releasedAt` or `closedAt` from `null` to the time). Only one run can win that update, so if the job runs twice or on two servers, a task is still released and mailed once. A task that should have been released more than 7 days ago (for example because the server was off) is marked as released without sending mails, so nobody gets a flood of old mails.
+
+**Mail.** One service sends every mail with nodemailer and never throws. The templates escape names and titles, so nobody can put HTML into a mail. In the tests nothing is sent: each mail goes to an `outbox` list that the tests read.
+
+**The audit log.** `writeAudit` writes who (`actor`, or nothing when the system did it), what (`action`, like `review.created`), on what, the IP and a few safe details. Any key that sounds like a secret (password, token, hash) is never written, long text is cut, and a failed write only prints a message in the console. The API only has `GET`, so an entry can't be changed or deleted from the outside.
+
+### Security (week 7)
+
+The full checklist is in [docs/security.md](docs/security.md). The main changes in the code: `helmet` with `default-src 'none'`, CORS only for `CLIENT_URL` (it was open to every website before), `express.json({ limit: "100kb" })`, `Cache-Control: no-store` on `/api`, rate limits per kind of route, and a last error handler that answers `400`, `413`, `404` or `500` in json and writes the real error only in the server console.
 
 ## Trying it by hand
 
@@ -493,6 +526,60 @@ The verify route is public on purpose, so it sits without `requireAuth`. It only
 
 ![Tests](docs/screenshots/week6-09-tests-passing.png)
 
+### Week 7: automation, mail, audit log and security
+
+**1. The mail service tests**
+
+![Mail tests](docs/screenshots/week7-01-mail-tests-passing.png)
+
+**2. A mail in the Ethereal inbox: the next task is open**
+
+![Task mail](docs/screenshots/week7-02-ethereal-task-mail.png)
+
+**3. The scheduler tests**
+
+![Scheduler tests](docs/screenshots/week7-03-scheduler-tests-passing.png)
+
+**4. The scheduler starts with the server**
+
+![Scheduler running](docs/screenshots/week7-04-scheduler-running.png)
+
+**5. The release mails in the inbox**
+
+![Inbox](docs/screenshots/week7-05-ethereal-inbox.png)
+
+**6. Running the jobs by hand**
+
+![Jobs run](docs/screenshots/week7-06-jobs-run.png)
+
+**7. The certificate mail after the 8th approved review**
+
+![Certificate mail](docs/screenshots/week7-07-certificate-mail.png)
+
+**8. The audit log in the database**
+
+![Audit collection](docs/screenshots/week7-08-audit-collection.png)
+
+**9. The audit log page for admins**
+
+![Audit page](docs/screenshots/week7-10-audit-page.png)
+
+**10. Security headers, the rate limit and CORS (Thunder Client)**
+
+![Headers](docs/screenshots/week7-11-response-headers.png)
+
+![Rate limit](docs/screenshots/week7-12-rate-limit-429.png)
+
+**11. Security and rate limit tests**
+
+![Security tests](docs/screenshots/week7-09-security-tests-passing.png)
+
+**12. The simulated 8 week run and all the tests**
+
+![Simulation](docs/screenshots/week7-14-simulation-passing.png)
+
+![All tests](docs/screenshots/week7-15-all-tests-passing.png)
+
 ## Things I know are not perfect yet
 
 - The token is stored in `localStorage`. Scripts injected into the page could read it, so httpOnly cookies would be safer.
@@ -517,6 +604,15 @@ The verify route is public on purpose, so it sits without `requireAuth`. It only
 - The verify route has no rate limit yet. The code can't be guessed, but the limit is planned for week 7.
 - Names with letters outside basic English (for example Urdu or Arabic) won't show on the PDF, because it uses the built-in PDF fonts.
 - The intern's status doesn't change to `completed` when the certificate is made.
+- If the server stops while it is sending the mails of a released task, the task is already marked as released, so the mails that were not sent yet are never sent. I chose this (at most once) over sending a mail twice. A real queue would fix it.
+- The scheduler runs inside the API process. Two servers would both run it; the "claim" step stops double mails, but a separate worker would be cleaner.
+- Mails are sent while the request waits (about a second with Ethereal when a review is saved). A queue would remove that wait.
+- The rate limits are kept in the memory of the server: they start again at a restart, and two servers would not share them.
+- The audit log is in the same database as the data, and nothing warns anybody when something looks wrong (for example many failed logins).
+- CORS allows exactly one website, `CLIENT_URL`.
+- Mail only goes to the Ethereal test inbox. Nobody gets a real mail until real SMTP settings are used.
+- There is still no password reset and no lockout of one account after many failures.
+-
 
 ## Learning log
 
@@ -574,6 +670,20 @@ The verify route is public on purpose, so it sits without `requireAuth`. It only
 - Design: I added Motion for transitions. I used `useOutlet` instead of `<Outlet />` so the old page can finish its exit animation. I also respect the "reduce motion" setting.
 - Still unclear: what should happen to an intern's `completed` status, and should a certificate be cancellable? I will think about it in week 7.
 
+**Week 7**
+
+- Ethereal: I copied the wrong fields from the Ethereal page, so the user name, the password and the sender were each in the wrong line of my `.env`. I checked every line against the page and used the copy buttons. I also learned to never show my `.env` in a screenshot, and I changed my database password and JWT secret after I did.
+- The first time the scheduler ran on my real data, it sent about 60 mails to the Ethereal inbox, because my database has many test interns. I stopped the server in the middle with Ctrl+C. That showed me that a task is marked as released before its mails are sent, so a stop in the middle loses some mails. I decided that is better than sending twice, and wrote it in the limitations.
+- `import.test.ts` failed with a timeout, because 55 users over the internet take longer than the 30 seconds of Jest. I gave Jest a longer timeout.
+- My audit tests failed because registering and logging in the test admin are in the audit log too, so every count was too big. The tests now empty the log after they create their users.
+- One of my audit edits (cohort updated and deleted) was missing from my controller, and the test showed it. It's an example of why the tests are worth writing.
+- My CORS was open to every website, because I called `cors()` without settings. Now only `CLIENT_URL` is allowed.
+- Without an error handler, a crash would send the default Express error page with the details. Now the caller gets a short message and the real error stays in my console.
+- `express-rate-limit` warned that its default export is deprecated, so I used the named export.
+- The OWASP Top 10 has a new edition (2025), and most tutorials still show the 2021 list. I used the 2025 list.
+- Still unclear: should the audit log be somewhere else than the main database, and should repeated failed logins send an alert? I left both for later.
+-
+
 ## Resources I used
 
 - Git and GitHub: the Git and GitHub course by Shradha Khapra on the Apna College YouTube channel.
@@ -588,6 +698,8 @@ The verify route is public on purpose, so it sits without `requireAuth`. It only
 - Week 4: [Week 4: Weekly tasks and submissions](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/4)
 - Week 5: [Week 5: Close the loop with reviews](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/5)
 - Week 6: [Week 6: Prove a certificate is real](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/6)
+- Week 7: [Week 7: Automate and harden](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/7)
+-
 
 ---
 

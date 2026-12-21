@@ -7,6 +7,11 @@ import { Task } from "../models/Task";
 import { Intern } from "../models/Intern";
 import { User } from "../models/User";
 import { issueCertificateIfEligible } from "../services/certificateService";
+import { writeAudit } from "../services/auditService";
+import {
+  notifyCertificateReady,
+  notifyReviewReady,
+} from "../services/notifications";
 
 type AuthUser = { id: string; role: "admin" | "reviewer" | "intern" };
 // requireAuth puts the id in res.locals, requireRole puts the role
@@ -131,14 +136,47 @@ export async function createReview(req: Request, res: Response) {
 
     // the 8th approved task gives the intern a certificate
     let certificateIssued = false;
+    let certificate: { _id: unknown; code: string } | null = null;
     if (parsed.data.decision === "approved") {
       try {
         const result = await issueCertificateIfEligible(submission.intern);
         certificateIssued = result.created;
+        certificate = result.certificate;
       } catch (err) {
         // the review is already saved, so a problem here must not fail the request
         console.error("certificate error:", err);
       }
+    }
+
+    // the review is saved: write it in the audit log and tell the intern.
+    // None of this can fail the request.
+    await writeAudit({
+      actor: auth.id,
+      action: "review.created",
+      targetType: "Submission",
+      targetId: String(submission._id),
+      ip: req.ip,
+      details: {
+        week: submission.task.weekNumber,
+        decision: parsed.data.decision,
+      },
+    });
+    await notifyReviewReady({
+      internId: submission.intern,
+      week: submission.task.weekNumber,
+      title: submission.task.title,
+      decision: parsed.data.decision,
+    });
+    if (certificateIssued && certificate) {
+      await writeAudit({
+        actor: auth.id,
+        action: "certificate.issued",
+        targetType: "Certificate",
+        targetId: String(certificate._id),
+        ip: req.ip,
+        details: { intern: String(submission.intern) },
+      });
+      await notifyCertificateReady(submission.intern, certificate.code);
     }
 
     res.status(201).json({ review, certificateIssued });
@@ -247,9 +285,18 @@ export async function setReviewer(req: Request, res: Response) {
   const user = await User.findByIdAndUpdate(
     userId,
     { role: "reviewer", domain: result.data.domain },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!user) return res.status(404).json({ message: "user not found" });
+
+  await writeAudit({
+    actor: res.locals.userId,
+    action: "reviewer.set",
+    targetType: "User",
+    targetId: String(user._id),
+    ip: req.ip,
+    details: { domain: result.data.domain },
+  });
 
   res.json({
     id: user.id,

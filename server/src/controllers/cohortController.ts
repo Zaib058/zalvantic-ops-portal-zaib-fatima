@@ -3,6 +3,7 @@ import { isValidObjectId } from "mongoose";
 import { z } from "zod";
 import { Cohort } from "../models/Cohort";
 import { Intern } from "../models/Intern";
+import { writeAudit } from "../services/auditService";
 
 const domains = z
   .array(z.string().trim().min(2, "domain is too short"))
@@ -49,6 +50,14 @@ export async function createCohort(
     }
 
     const cohort = await Cohort.create(result.data);
+    await writeAudit({
+      actor: res.locals.userId,
+      action: "cohort.created",
+      targetType: "Cohort",
+      targetId: cohort.id,
+      ip: req.ip,
+      details: { name: cohort.name },
+    });
     res.status(201).json(cohort);
   } catch (err) {
     next(err);
@@ -143,6 +152,14 @@ export async function updateCohort(
     if (!cohort) {
       return res.status(404).json({ message: "cohort not found" });
     }
+    await writeAudit({
+      actor: res.locals.userId,
+      action: "cohort.updated",
+      targetType: "Cohort",
+      targetId: cohort.id,
+      ip: req.ip,
+      details: { fields: Object.keys(result.data).join(",") },
+    });
     res.json(cohort);
   } catch (err) {
     next(err);
@@ -167,6 +184,14 @@ export async function deleteCohort(
     if (!cohort) {
       return res.status(404).json({ message: "cohort not found" });
     }
+    await writeAudit({
+      actor: res.locals.userId,
+      action: "cohort.deleted",
+      targetType: "Cohort",
+      targetId: String(cohort._id),
+      ip: req.ip,
+      details: { name: cohort.name },
+    });
     res.status(204).send();
   } catch (err) {
     next(err);

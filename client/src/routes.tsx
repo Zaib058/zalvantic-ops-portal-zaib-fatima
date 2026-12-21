@@ -12,6 +12,7 @@ import ReviewQueuePage from "./pages/ReviewQueuePage";
 import ReviewPage from "./pages/ReviewPage";
 import TimelinePage from "./pages/TimelinePage";
 import VerifyPage from "./pages/VerifyPage";
+import AuditPage from "./pages/AuditPage";
 
 export default function AppRoutes() {
   return (
@@ -35,6 +36,7 @@ export default function AppRoutes() {
         <Route path="/review" element={<ReviewQueuePage />} />
         <Route path="/review/:id" element={<ReviewPage />} />
         <Route path="/timeline" element={<TimelinePage />} />
+        <Route path="/audit" element={<AuditPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
