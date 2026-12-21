@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import { z } from "zod";
 import { User } from "../models/User";
 import { signAccessToken } from "../services/tokenService";
+import { writeAudit } from "../services/auditService";
 
 // rules for the register body
 const registerSchema = z.object({
@@ -44,7 +45,13 @@ export async function register(
 
     // 4. save the user
     const user = await User.create({ name, email, passwordHash });
-
+    await writeAudit({
+      actor: user.id,
+      action: "auth.register",
+      targetType: "User",
+      targetId: user.id,
+      ip: req.ip,
+    });
     // 5. send back only safe fields
     res.status(201).json({
       id: user.id,
@@ -75,8 +82,25 @@ export async function login(req: Request, res: Response, next: NextFunction) {
 
     // same message for wrong email and wrong password
     if (!user || !passwordOk) {
+      // the password is never written, only the address that was tried
+      await writeAudit({
+        actor: user ? user.id : null,
+        action: "auth.login.failed",
+        targetType: "User",
+        targetId: user ? user.id : "",
+        ip: req.ip,
+        details: { email },
+      });
       return res.status(401).json({ message: "invalid email or password" });
     }
+
+    await writeAudit({
+      actor: user.id,
+      action: "auth.login",
+      targetType: "User",
+      targetId: user.id,
+      ip: req.ip,
+    });
 
     const accessToken = signAccessToken(user.id);
 

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Intern, INTERN_STATUSES } from "../models/Intern";
 import { User } from "../models/User";
 import { Cohort } from "../models/Cohort";
+import { writeAudit } from "../services/auditService";
 
 const objectId = z.string().refine((v) => isValidObjectId(v), "invalid id");
 
@@ -80,6 +81,15 @@ export async function createIntern(
       status,
     });
     await intern.populate(populateFields);
+
+    await writeAudit({
+      actor: res.locals.userId,
+      action: "intern.created",
+      targetType: "Intern",
+      targetId: intern.id,
+      ip: req.ip,
+      details: { domain, status },
+    });
 
     res.status(201).json(intern);
   } catch (err) {
@@ -204,6 +214,15 @@ export async function updateIntern(
     await intern.save();
     await intern.populate(populateFields);
 
+    await writeAudit({
+      actor: res.locals.userId,
+      action: "intern.updated",
+      targetType: "Intern",
+      targetId: intern.id,
+      ip: req.ip,
+      details: { fields: Object.keys(result.data).join(",") },
+    });
+
     res.json(intern);
   } catch (err) {
     next(err);
@@ -224,6 +243,14 @@ export async function deleteIntern(
     if (!intern) {
       return res.status(404).json({ message: "intern not found" });
     }
+
+    await writeAudit({
+      actor: res.locals.userId,
+      action: "intern.deleted",
+      targetType: "Intern",
+      targetId: String(intern._id),
+      ip: req.ip,
+    });
 
     res.status(204).send();
   } catch (err) {

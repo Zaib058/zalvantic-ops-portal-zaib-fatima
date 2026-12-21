@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Task } from "../models/Task";
 import { Cohort } from "../models/Cohort";
 import { Submission } from "../models/Submission";
+import { writeAudit } from "../services/auditService";
 
 const createSchema = z
   .object({
@@ -80,7 +81,14 @@ export async function createTask(
       dueAt,
     });
     await task.populate("cohort", "name");
-
+    await writeAudit({
+      actor: res.locals.userId,
+      action: "task.created",
+      targetType: "Task",
+      targetId: task.id,
+      ip: req.ip,
+      details: { week: weekNumber, domain },
+    });
     res.status(201).json(task);
   } catch (err) {
     next(err);
@@ -162,7 +170,14 @@ export async function updateTask(
 
     await task.save();
     await task.populate("cohort", "name");
-
+    await writeAudit({
+      actor: res.locals.userId,
+      action: "task.updated",
+      targetType: "Task",
+      targetId: task.id,
+      ip: req.ip,
+      details: { week: task.weekNumber, domain: task.domain },
+    });
     res.json(task);
   } catch (err) {
     next(err);
@@ -190,6 +205,14 @@ export async function deleteTask(
     if (!task) {
       return res.status(404).json({ message: "task not found" });
     }
+    await writeAudit({
+      actor: res.locals.userId,
+      action: "task.deleted",
+      targetType: "Task",
+      targetId: String(task._id),
+      ip: req.ip,
+      details: { week: task.weekNumber, domain: task.domain },
+    });
     res.status(204).send();
   } catch (err) {
     next(err);
