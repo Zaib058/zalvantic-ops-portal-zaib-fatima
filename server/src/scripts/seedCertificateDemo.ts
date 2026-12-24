@@ -23,12 +23,13 @@ const DOMAIN = "MERN / MEAN Stack";
 const COHORT_NAME = "Certificate Demo";
 const INTERN_EMAIL = "certdemo@demo.com";
 const REVIEWER_EMAIL = "certreviewer@demo.com";
+const ADMIN_EMAIL = "certadmin@demo.com";
 const PASSWORD = "password123";
 const DAY = 24 * 60 * 60 * 1000;
 
 async function removeOldDemoData() {
   const users = await User.find({
-    email: { $in: [INTERN_EMAIL, REVIEWER_EMAIL] },
+    email: { $in: [INTERN_EMAIL, REVIEWER_EMAIL, ADMIN_EMAIL] },
   });
   const cohort = await Cohort.findOne({ name: COHORT_NAME });
 
@@ -82,7 +83,12 @@ async function main() {
     role: "reviewer",
     domain: DOMAIN,
   });
-
+  await User.create({
+    name: "Demo Admin",
+    email: ADMIN_EMAIL,
+    passwordHash,
+    role: "admin",
+  });
   const now = Date.now();
   const cohort = await Cohort.create({
     name: COHORT_NAME,
@@ -150,6 +156,7 @@ async function main() {
     `  intern:   ${INTERN_EMAIL} / ${PASSWORD}   (name on the certificate: ${internName})`,
   );
   console.log(`  reviewer: ${REVIEWER_EMAIL} / ${PASSWORD}`);
+  console.log(`  admin:    ${ADMIN_EMAIL} / ${PASSWORD}`);
   console.log(
     "  Log in as the reviewer, open Reviews and approve the week 8 submission.",
   );
