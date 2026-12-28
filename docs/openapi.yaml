@@ -1,0 +1,175 @@
+openapi: 3.0.3
+info:
+  title: Internship Operations Portal API
+  version: 1.0.0
+  description: Request bodies are validated on the server. See the README for field names.
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+paths:
+  /api/health:
+    get:
+      summary: "Health check (public)"
+      responses: { default: { description: JSON response or error message } }
+  /api/auth/register:
+    post:
+      summary: "Create a user (public)"
+      responses: { default: { description: JSON response or error message } }
+  /api/auth/login:
+    post:
+      summary: "Log in (public)"
+      responses: { default: { description: JSON response or error message } }
+  /api/auth/me:
+    get:
+      summary: "Current user (any)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/cohorts:
+    post:
+      summary: "Create a cohort (admin)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+    get:
+      summary: "List cohorts (admin)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/cohorts/{id}:
+    get:
+      summary: "Get a cohort (admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+    patch:
+      summary: "Update a cohort (admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+    delete:
+      summary: "Delete a cohort (admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/interns:
+    post:
+      summary: "Create an intern (admin)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+    get:
+      summary: "List interns (admin)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/interns/{id}:
+    get:
+      summary: "Get an intern (admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+    patch:
+      summary: "Update an intern (admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+    delete:
+      summary: "Delete an intern (admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/interns/import:
+    post:
+      summary: "Import interns from CSV (admin)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/tasks:
+    post:
+      summary: "Create a task (admin)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+    get:
+      summary: "List tasks (admin)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/tasks/{id}:
+    get:
+      summary: "Get a task (admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+    patch:
+      summary: "Update a task (admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+    delete:
+      summary: "Delete a task (admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/tasks/{id}/submissions:
+    get:
+      summary: "List submissions of a task (admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/my-tasks:
+    get:
+      summary: "My released tasks (intern)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/my-tasks/{taskId}/submission:
+    post:
+      summary: "Submit work (intern)"
+      parameters: [{ name: taskId, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/reviews/queue:
+    get:
+      summary: "Pending reviews (reviewer,admin)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/reviews/submissions/{id}:
+    get:
+      summary: "One submission (reviewer,admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+    post:
+      summary: "Save a review (reviewer,admin)"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/reviews/timeline:
+    get:
+      summary: "My timeline (intern)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/reviews/reviewers/{userId}:
+    patch:
+      summary: "Make a reviewer (admin)"
+      parameters: [{ name: userId, in: path, required: true, schema: { type: string } }]
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/certificates/mine:
+    get:
+      summary: "My certificate (intern)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/certificates/mine/pdf:
+    get:
+      summary: "Download PDF (intern)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/verify/{code}:
+    get:
+      summary: "Verify a certificate (public)"
+      parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+      responses: { default: { description: JSON response or error message } }
+  /api/audit:
+    get:
+      summary: "Audit log (admin)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }
+  /api/audit/actions:
+    get:
+      summary: "Audit action names (admin)"
+      security: [{ bearer: [] }]
+      responses: { default: { description: JSON response or error message } }

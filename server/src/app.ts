@@ -1,3 +1,4 @@
+import path from "path";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -21,12 +22,22 @@ const app = express();
 if (process.env.TRUST_PROXY)
   app.set("trust proxy", Number(process.env.TRUST_PROXY));
 
-// this is an api that only sends json, so the browser is told not to load
-// anything from it and not to put it in a frame
+// when the server also serves the built react app (the live deployment),
+// CLIENT_DIST is the folder of that build
+const clientDist = process.env.CLIENT_DIST;
+
+// an api only sends json, so the browser is told not to load anything from it.
+// With the client, pages may load files from our own address only.
 app.use(
   helmet({
     contentSecurityPolicy: {
-      directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+      directives: clientDist
+        ? {
+            defaultSrc: ["'self'"],
+            styleSrc: ["'self'", "'unsafe-inline'", "https:"],
+            frameAncestors: ["'none'"],
+          }
+        : { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
     },
     crossOriginResourcePolicy: { policy: "same-site" },
     referrerPolicy: { policy: "no-referrer" },
@@ -64,6 +75,15 @@ app.use("/api/audit", auditRoutes);
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
 });
+
+// the react app: real files first, every other page address gets index.html
+if (clientDist) {
+  app.use(express.static(clientDist));
+  app.use((req, res, next) => {
+    if (!["GET", "HEAD"].includes(req.method) || req.path.startsWith("/api")) return next();
+    res.sendFile(path.resolve(clientDist, "index.html"));
+  });
+}
 
 // these two must stay last
 app.use(notFound);

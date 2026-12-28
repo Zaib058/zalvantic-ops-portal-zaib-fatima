@@ -58,7 +58,9 @@ export async function listAudit(req: Request, res: Response) {
         : null, // null means the system itself
       targetType: entry.targetType,
       targetId: entry.targetId,
-      details: entry.details,
+      // mongoose does not store an empty object, so old and new entries
+      // without facts have no details field at all
+      details: entry.details ?? {},
       ip: entry.ip,
       createdAt: entry.createdAt,
     })),

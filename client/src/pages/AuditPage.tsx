@@ -50,7 +50,7 @@ function Row({ entry, index }: { entry: AuditEntry; index: number }) {
         {entry.targetType}
         {entry.targetId ? " " + entry.targetId.slice(-6) : ""}
       </td>
-      <td className="muted">{detailsText(entry.details)}</td>
+      <td className="muted">{detailsText(entry.details ?? {})}</td>
       <td className="muted">{entry.ip}</td>
     </motion.tr>
   );
