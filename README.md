@@ -2,7 +2,7 @@
 
 This is the project I'm building during my MERN stack internship at Zalvantic. The idea is a portal that runs a remote internship: cohorts, weekly tasks, reviews and certificates that anyone can verify.
 
-I'm building it one week at a time. So far there is a login system (week 1), roles and intern management (week 2), cohorts with a CSV import (week 3), weekly tasks with submissions (week 4), reviews with feedback (week 5), certificates that anyone can verify (week 6), and automation, mail, an audit log and security (week 7).
+I'm building it one week at a time. So far there is a login system (week 1), roles and intern management (week 2), cohorts with a CSV import (week 3), weekly tasks with submissions (week 4), reviews with feedback (week 5), certificates that anyone can verify (week 6), automation, mail, an audit log and security (week 7), and end-to-end tests, Docker, CI and deployment (week 8).
 
 ## Where the project is
 
@@ -15,7 +15,7 @@ I'm building it one week at a time. So far there is a login system (week 1), rol
 | 5    | Reviews and feedback            | 07/12/2026 | Done        |
 | 6    | Certificates and verification   | 13/12/2026 | Done        |
 | 7    | Automation, emails and security | 20/12/2026 | Done        |
-| 8    | Tests, Docker and deployment    | 27/12/2026 | Not started |
+| 8    | Tests, Docker and deployment    | 27/12/2026 | Done        |
 
 ## What's in week 1
 
@@ -79,6 +79,42 @@ I'm building it one week at a time. So far there is a login system (week 1), rol
 - **A simulated 8 week internship.** One test moves a fake clock through 8 weeks and checks every release, deadline, review, mail, audit entry and the certificate.
 - **Tests.** 200 tests in total (35 new ones in week 7).
 -
+
+## What's in week 8
+
+- **Playwright tests** for the main flows (7 tests) on top of the Jest and Supertest API tests (200 tests).
+- **Docker.** `docker compose up` starts MongoDB, the server and the client.
+- **CI.** GitHub Actions runs the API tests and the Playwright tests on every push.
+- **Deployment.** The root `Dockerfile` builds one image where the server also serves the React app.
+- Design summary: [docs/design.md](docs/design.md). API: [docs/openapi.yaml](docs/openapi.yaml).
+
+## Run with Docker
+
+Put `JWT_SECRET=<a long random string>` in `.env`, then:
+
+```bash
+docker compose up -d --build --wait
+```
+
+Open http://localhost:8080.
+
+End-to-end tests (add `AUTH_RATE_LIMIT=100` to `.env` first, because they log in many times):
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium
+npm test
+```
+
+## Deploy (Render free tier)
+
+1. Make a free MongoDB Atlas cluster and allow access from `0.0.0.0/0` under Network Access.
+2. On Render: New, Web Service, choose this repo, language **Docker**, instance type **Free**.
+3. Environment variables: `MONGO_URI` (ends in `/ops-portal-live`), `JWT_SECRET`, `CLIENT_URL` (your `https://...onrender.com` address, no slash at the end), `TRUST_PROXY=1`.
+4. Deploy and open `/api/health`. It should answer `{"status":"ok"}`.
+
+Free tier limits: the service sleeps after 15 minutes without visitors (the first request then takes about a minute, and scheduled jobs do not run while asleep), and SMTP ports 25, 465 and 587 are blocked, so mail is only shown when running locally.
 
 ## Tech used
 
@@ -699,7 +735,7 @@ The full checklist is in [docs/security.md](docs/security.md). The main changes 
 - Week 5: [Week 5: Close the loop with reviews](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/5)
 - Week 6: [Week 6: Prove a certificate is real](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/6)
 - Week 7: [Week 7: Automate and harden](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/7)
--
+- Week 8: [Week 8: Make it shippable](https://github.com/Zaib058/zalvantic-ops-portal-zaib-fatima/pull/8)
 
 ---
 
