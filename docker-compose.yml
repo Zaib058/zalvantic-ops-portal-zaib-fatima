@@ -24,6 +24,7 @@ services:
       CLIENT_URL: ${PUBLIC_URL:-http://localhost:8080}
       # nginx is one proxy in front of the server, so the rate limit sees the real visitor
       TRUST_PROXY: "1"
+      AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-10}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
       SMTP_USER: ${SMTP_USER:-}
