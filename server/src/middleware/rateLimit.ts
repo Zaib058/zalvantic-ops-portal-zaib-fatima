@@ -35,7 +35,7 @@ export const apiLimiter = makeLimiter({
 // logging in and registering: this stops somebody from trying passwords
 export const authLimiter = makeLimiter({
   windowMs: 15 * MINUTE,
-  limit: 10,
+  limit: Number(process.env.AUTH_RATE_LIMIT) || 10,
   message: "too many attempts, please try again in a few minutes",
 });
 
