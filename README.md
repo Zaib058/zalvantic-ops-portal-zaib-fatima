@@ -6,16 +6,16 @@ I'm building it one week at a time. So far there is a login system (week 1), rol
 
 ## Where the project is
 
-| Week | What gets built                 | Finish by  | Status      |
-| ---- | ------------------------------- | ---------- | ----------- |
-| 1    | Set up the project and log in   | 08/11/2026 | Done        |
-| 2    | Roles and the first real data   | 15/11/2026 | Done        |
-| 3    | Cohorts, domains and CSV import | 22/11/2026 | Done        |
-| 4    | Weekly tasks and submissions    | 29/11/2026 | Done        |
-| 5    | Reviews and feedback            | 07/12/2026 | Done        |
-| 6    | Certificates and verification   | 13/12/2026 | Done        |
-| 7    | Automation, emails and security | 20/12/2026 | Done        |
-| 8    | Tests, Docker and deployment    | 27/12/2026 | Done        |
+| Week | What gets built                 | Finish by  | Status |
+| ---- | ------------------------------- | ---------- | ------ |
+| 1    | Set up the project and log in   | 08/11/2026 | Done   |
+| 2    | Roles and the first real data   | 15/11/2026 | Done   |
+| 3    | Cohorts, domains and CSV import | 22/11/2026 | Done   |
+| 4    | Weekly tasks and submissions    | 29/11/2026 | Done   |
+| 5    | Reviews and feedback            | 07/12/2026 | Done   |
+| 6    | Certificates and verification   | 13/12/2026 | Done   |
+| 7    | Automation, emails and security | 20/12/2026 | Done   |
+| 8    | Tests, Docker and deployment    | 27/12/2026 | Done   |
 
 ## What's in week 1
 
@@ -739,4 +739,5 @@ The full checklist is in [docs/security.md](docs/security.md). The main changes 
 
 ---
 
+site is live: https://zalvantic-ops-portal-zaib-fatima.onrender.com
 Built as part of the Zalvantic Internship Programme.
